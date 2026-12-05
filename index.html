@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas World</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="game">
+  <canvas id="c"></canvas>
+  <div id="views"></div>
+  <button id="menuBtn" class="hidden" aria-label="Pause menu">Menu</button>
+
+  <section id="start" class="screen">
+    <div class="card">
+      <h1>Atlas World</h1>
+      <p class="sub">Explore Tallinn, Skopje, San Diego and Treasure Island together. Build, craft, and watch out for Gloomlings at night.</p>
+      <div class="heroes">
+        <div class="hero atlas"><b>Atlas</b><span>cat-girl explorer</span></div>
+        <div class="hero daddy"><b>Daddy</b><span>tall and rugged</span></div>
+      </div>
+      <fieldset>
+        <legend>Who is playing?</legend>
+        <label><input type="radio" name="mode" value="together" checked> Together (split screen)</label>
+        <label><input type="radio" name="mode" value="atlas"> Just Atlas</label>
+        <label><input type="radio" name="mode" value="daddy"> Just Daddy</label>
+      </fieldset>
+      <fieldset>
+        <legend>Kind of game</legend>
+        <label><input type="radio" name="type" value="adventure" checked> Adventure: gather, craft, night monsters</label>
+        <label><input type="radio" name="type" value="builder"> Builder: every block, no monsters</label>
+      </fieldset>
+      <div class="row">
+        <button id="continueBtn" class="big hidden">Continue our world</button>
+        <button id="newBtn" class="big">Start a new world</button>
+      </div>
+      <details>
+        <summary>Controls</summary>
+        <div class="ctl">
+          <div><h3>Daddy (left screen)</h3>
+            <p><kbd>W A S D</kbd> walk, <kbd>mouse</kbd> look (click the screen first)<br><kbd>Space</kbd> jump<br><kbd>Left click</kbd> hold to break or bonk<br><kbd>Right click</kbd> or <kbd>F</kbd> place block<br><kbd>Q</kbd>/<kbd>E</kbd> or wheel: pick item, <kbd>1</kbd>-<kbd>9</kbd> slots<br><kbd>C</kbd> crafting</p></div>
+          <div><h3>Atlas (right screen)</h3>
+            <p><kbd>Arrow keys</kbd> walk and turn<br><kbd>'</kbd> look up, <kbd>/</kbd> look down<br><kbd>Enter</kbd> jump<br><kbd>.</kbd> hold to break or bonk<br><kbd>,</kbd> place block<br><kbd>[</kbd>/<kbd>]</kbd> pick item, <kbd>P</kbd> crafting</p></div>
+          <div><h3>Game controllers</h3>
+            <p>Plug one in and it drives Atlas (a second one drives Daddy). Left stick walk, right stick look, <kbd>A</kbd> jump, <kbd>RT</kbd> break, <kbd>LT</kbd> place, <kbd>LB</kbd>/<kbd>RB</kbd> items, <kbd>Y</kbd> crafting, <kbd>Back</kbd> travel.</p></div>
+          <div><h3>Everyone</h3>
+            <p><kbd>T</kbd> travel map, <kbd>V</kbd> close-up camera, <kbd>Esc</kbd> pause. The game saves by itself.</p></div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="loading" class="screen hidden">
+    <div class="card small">
+      <h2 id="loadMsg">Building the world</h2>
+      <div class="bar"><i id="loadBar"></i></div>
+    </div>
+  </section>
+
+  <section id="pause" class="screen hidden">
+    <div class="card small">
+      <h2>Paused</h2>
+      <div class="col">
+        <button id="resumeBtn" class="big">Keep playing</button>
+        <button id="travelBtn2">Travel map</button>
+        <button id="saveBtn">Save now</button>
+        <button id="quitBtn">Save and go to title</button>
+      </div>
+      <p class="tiny" id="saveNote"></p>
+    </div>
+  </section>
+
+  <section id="travel" class="screen hidden">
+    <div class="card">
+      <h2>Where should we go?</h2>
+      <div id="travelList" class="travel"></div>
+      <p class="tiny">Press 1 to 4, or click a place. Both players travel together.</p>
+      <button id="travelClose">Stay here</button>
+    </div>
+  </section>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

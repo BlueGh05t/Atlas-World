@@ -1,0 +1,93 @@
+/*
+VOICE: playful, warm, kid-friendly but tidy
+IDEA: a sunny storybook atlas with chunky voxel buttons
+PICTURE: the live 3D world itself, full screen
+COLOUR and TYPE: deep sea navy panels, sunny yellow and Atlas pink accents; Fredoka
+LAYOUT: full-bleed game, overlays centred, HUD pinned to each split view
+*/
+:root { --navy: #14254a; --ink: #fff; --pink: #ff7fbf; --sun: #ffd447; --sky: #8ecbff; --purple: #8e44d8; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1530; color: var(--ink); font: 16px/1.45 Fredoka, system-ui, sans-serif; }
+#game { position: fixed; inset: 0; }
+#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hidden { display: none !important; }
+
+button { font: 600 16px Fredoka, system-ui, sans-serif; color: var(--navy); background: #fff; border: 0; border-radius: 14px; padding: 10px 18px; min-height: 44px; cursor: pointer; box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+button:hover { transform: translateY(-1px); }
+button:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+button.big { background: var(--sun); font-size: 19px; padding: 12px 22px; }
+
+.screen { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 30%, rgba(40,80,160,.55), rgba(8,14,34,.88)); z-index: 20; overflow: auto; padding: 16px; }
+#start { background: linear-gradient(180deg, #7fc4ff 0%, #a9dcff 45%, #ffe2a8 70%, #f6c98a 100%); }
+.card { background: rgba(20,37,74,.94); border-radius: 26px; padding: clamp(18px, 3vw, 34px); width: min(760px, 100%); box-shadow: 0 18px 50px rgba(0,0,0,.35); }
+.card.small { width: min(420px, 100%); text-align: center; }
+h1 { font-size: clamp(38px, 6vw, 56px); line-height: 1.05; margin: 0 0 6px; color: var(--sun); letter-spacing: .5px; text-shadow: 0 4px 0 #b3612a; }
+h2 { font-size: 28px; margin: 0 0 14px; }
+h3 { margin: 0 0 4px; font-size: 17px; color: var(--sun); }
+.sub { margin: 0 0 16px; font-size: 17px; opacity: .92; }
+.heroes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.hero { border-radius: 16px; padding: 12px 14px; display: grid; }
+.hero b { font-size: 22px; }
+.hero.atlas { background: linear-gradient(90deg, #8e44d8, #e0344a 40%, #3a78e0 70%, #ff7fbf); }
+.hero.daddy { background: linear-gradient(90deg, #6b1d1d, #9b2a2a 50%, #34507a); }
+fieldset { border: 2px solid rgba(255,255,255,.18); border-radius: 16px; margin: 0 0 12px; padding: 8px 14px 12px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+legend { padding: 0 6px; color: var(--sun); font-weight: 600; }
+label { display: flex; gap: 8px; align-items: center; min-height: 36px; cursor: pointer; }
+input[type=radio] { width: 20px; height: 20px; accent-color: var(--pink); }
+.row { display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0 12px; }
+.col { display: grid; gap: 10px; }
+details summary { cursor: pointer; color: var(--sky); font-weight: 600; min-height: 32px; }
+.ctl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 10px 18px; margin-top: 8px; font-size: 15px; }
+.ctl p { margin: 0; }
+kbd { background: #fff; color: var(--navy); border-radius: 6px; padding: 0 6px; font: 600 13px Fredoka, system-ui, sans-serif; box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+.bar { height: 18px; background: rgba(255,255,255,.15); border-radius: 10px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--pink), var(--sun)); transition: width .2s; }
+.tiny { font-size: 14px; opacity: .8; }
+.travel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 12px; margin-bottom: 12px; }
+.travel button { display: grid; gap: 2px; text-align: left; padding: 14px; min-height: 84px; }
+.travel button b { font-size: 20px; }
+.travel button span { font-weight: 400; font-size: 14px; }
+
+#menuBtn { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 15; padding: 6px 14px; min-height: 36px; font-size: 14px; opacity: .85; }
+
+/* ---------- per-player HUD ---------- */
+#views { position: absolute; inset: 0; pointer-events: none; display: flex; }
+.view { position: relative; flex: 1; overflow: hidden; border-left: 3px solid rgba(10,20,40,.9); }
+.view:first-child { border-left: 0; }
+.cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%,-50%); }
+.cross::before, .cross::after { content: ''; position: absolute; background: rgba(255,255,255,.9); box-shadow: 0 0 2px #000; }
+.cross::before { left: 10px; top: 2px; width: 2px; height: 18px; }
+.cross::after { top: 10px; left: 2px; height: 2px; width: 18px; }
+.hearts { position: absolute; left: 12px; top: 10px; display: flex; gap: 3px; font-size: 24px; text-shadow: 0 2px 2px rgba(0,0,0,.5); }
+.hearts i { font-style: normal; color: #ff4d6d; }
+.hearts i.off { color: rgba(0,0,0,.35); }
+.who { position: absolute; left: 12px; top: 42px; font-weight: 700; font-size: 16px; text-shadow: 0 2px 2px rgba(0,0,0,.6); }
+.stats { position: absolute; right: 12px; top: 10px; text-align: right; font-weight: 600; font-size: 15px; text-shadow: 0 2px 2px rgba(0,0,0,.6); line-height: 1.35; }
+.place { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); font-size: clamp(18px, 2.6vw, 30px); font-weight: 700; color: #fff; text-shadow: 0 0 3px #14254a, 0 0 6px #14254a, 0 3px 4px rgba(0,0,0,.6); text-align: center; opacity: 0; transition: opacity .6s; white-space: nowrap; }
+.place small { display: block; font-size: .55em; font-weight: 600; color: var(--sun); }
+.toasts { z-index: 3; position: absolute; left: 50%; top: 26%; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; }
+.toast { background: rgba(20,37,74,.88); padding: 6px 14px; border-radius: 12px; font-weight: 600; animation: pop 3.2s forwards; white-space: nowrap; }
+@keyframes pop { 0% { opacity: 0; transform: translateY(8px); } 10%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.hotbar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; background: rgba(10,20,40,.55); border-radius: 14px; }
+.slot { width: clamp(34px, 4.2vw, 50px); aspect-ratio: 1; border-radius: 10px; background: rgba(255,255,255,.12); position: relative; display: grid; place-items: center; border: 3px solid transparent; }
+.slot.sel { border-color: var(--sun); background: rgba(255,212,71,.25); }
+.slot img { width: 72%; image-rendering: pixelated; }
+.slot b { position: absolute; right: 3px; bottom: 0; font-size: 13px; text-shadow: 0 1px 2px #000; }
+.held { position: absolute; left: 50%; bottom: calc(clamp(34px, 4.2vw, 50px) + 34px); transform: translateX(-50%); font-weight: 600; text-shadow: 0 2px 3px rgba(0,0,0,.7); white-space: nowrap; transition: opacity .4s; }
+.hint { position: absolute; left: 12px; bottom: calc(clamp(34px, 4.2vw, 50px) + 34px); font-size: 13px; opacity: .85; text-shadow: 0 1px 2px #000; max-width: 30%; transition: opacity 1s; }
+.flash { position: absolute; inset: 0; background: rgba(255,40,80,.35); opacity: 0; transition: opacity .3s; }
+.under { position: absolute; inset: 0; background: rgba(30,90,200,.35); display: none; }
+.prog { position: absolute; left: 50%; top: calc(50% + 18px); transform: translateX(-50%); width: 46px; height: 6px; border-radius: 3px; background: rgba(0,0,0,.4); overflow: hidden; display: none; }
+.prog i { display: block; height: 100%; background: var(--sun); }
+.craft { position: absolute; inset: 8% 8% 18%; background: rgba(20,37,74,.95); border-radius: 18px; padding: 12px; display: none; flex-direction: column; pointer-events: auto; }
+.craft h3 { margin: 0 0 6px; }
+.craft .list { overflow: auto; display: grid; gap: 4px; }
+.craft .r { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 10px; border: 2px solid transparent; opacity: .5; cursor: pointer; flex-wrap: wrap; }
+.craft .r.ok { opacity: 1; }
+.craft .r.sel { border-color: var(--sun); background: rgba(255,255,255,.08); }
+.craft .r img { width: 26px; image-rendering: pixelated; }
+.craft .r .eq { opacity: .6; padding: 0 4px; }
+.craft .r .nm { font-weight: 600; margin-right: 4px; }
+.craft .foot { font-size: 13px; opacity: .8; margin-top: 6px; }
+.split #menuBtn { top: auto; bottom: 18px; }
+.clickme { position: absolute; left: 50%; top: 60%; transform: translateX(-50%); background: rgba(20,37,74,.85); padding: 8px 14px; border-radius: 12px; font-weight: 600; display: none; }
