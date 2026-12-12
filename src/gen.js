@@ -78,7 +78,11 @@ function terrainHeight(x, z) {
   if (w1 > 0.001) h += w1 * hSkopje(x, z);
   if (w2 > 0.001) h += w2 * hSanDiego(x, z);
   if (w3 > 0.001) h += w3 * hTreasure(x, z);
-  return h / Math.max(0.001, w0 + w1 + w2 + w3);
+  h /= Math.max(0.001, w0 + w1 + w2 + w3);
+  // the whole world is an island: every edge slopes down into the sea
+  const edge = Math.min(x, z, W - 1 - x, D - 1 - z) + (fbm(x * 0.05, z * 0.05, 40) - 0.5) * 8;
+  if (edge < 26) h = lerp(11, h, smoothstep(6, 26, edge));
+  return h;
 }
 export function regionAt(x, z) { return (x < 256 ? 0 : 1) + (z < 256 ? 0 : 2); }
 

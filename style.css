@@ -138,3 +138,6 @@ input { -webkit-user-select: text; user-select: text; }
 .touchmode .hotbar { bottom: 14px; }
 .touchmode .stats { top: 108px; }
 .touchmode .view { pointer-events: auto; touch-action: none; }
+.is-touch .kbonly { display: none !important; }
+html:not(.is-touch) .touchonly { display: none !important; }
+.devnote { flex-basis: 100%; margin: 0; }

@@ -25,10 +25,11 @@
         <div class="hero daddy"><b>Daddy</b><span>tall and rugged</span></div>
       </div>
       <fieldset>
-        <legend>Who is playing?</legend>
-        <label><input type="radio" name="mode" value="together" checked> Together (split screen)</label>
-        <label><input type="radio" name="mode" value="atlas"> Just Atlas</label>
-        <label><input type="radio" name="mode" value="daddy"> Just Daddy</label>
+        <legend>Who is playing on this device?</legend>
+        <label><input type="radio" name="mode" value="atlas" checked> Atlas</label>
+        <label><input type="radio" name="mode" value="daddy"> Daddy</label>
+        <label class="kbonly"><input type="radio" name="mode" value="together"> Both of us on this laptop (split screen)</label>
+        <p class="tiny devnote"></p>
       </fieldset>
       <fieldset>
         <legend>Kind of game</legend>
@@ -50,16 +51,14 @@
       <details>
         <summary>Controls</summary>
         <div class="ctl">
-          <div><h3>Daddy (left screen)</h3>
-            <p><kbd>W A S D</kbd> walk, <kbd>mouse</kbd> look (click the screen first)<br><kbd>Space</kbd> jump<br><kbd>1</kbd>-<kbd>9</kbd> or wheel: choose what you hold<br><kbd>Left click</kbd> hold to dig or bonk (with what you hold)<br><kbd>Right click</kbd> or <kbd>F</kbd> place the block you hold<br><kbd>E</kbd> backpack and crafting</p></div>
-          <div><h3>Atlas (right screen)</h3>
-            <p><kbd>Arrow keys</kbd> walk and turn<br><kbd>'</kbd> look up, <kbd>/</kbd> look down<br><kbd>Enter</kbd> jump<br><kbd>.</kbd> hold to break or bonk<br><kbd>,</kbd> place block<br><kbd>[</kbd>/<kbd>]</kbd> choose what you hold, <kbd>P</kbd> backpack</p></div>
-          <div><h3>iPad</h3>
-            <p>Left thumb: joystick to walk. Right side: drag to look. <b>Tap</b> to place a block, <b>press and hold</b> to dig. Tap a square at the bottom to hold that item. Buttons for Jump, Backpack, Travel and Menu.</p></div>
+          <div class="kbonly"><h3>On a laptop</h3>
+            <p><kbd>W A S D</kbd> walk, <kbd>mouse</kbd> look (click the screen first)<br><kbd>Space</kbd> jump<br><kbd>1</kbd>-<kbd>9</kbd> or wheel: choose what you hold<br><kbd>Left click</kbd> hold to dig or bonk (with what you hold)<br><kbd>Right click</kbd> place the block you hold<br><kbd>E</kbd> backpack and crafting, <kbd>T</kbd> travel, <kbd>Esc</kbd> pause</p></div>
+          <div class="touchonly"><h3>On an iPad</h3>
+            <p>Left thumb: joystick to walk. Right side: drag to look around.<br><b>Tap</b> to place a block, <b>press and hold</b> to dig or bonk.<br>Tap a square at the bottom to hold that item.<br>Buttons for Jump, Backpack, Travel and Menu.</p></div>
+          <div class="kbonly"><h3>Two players on one laptop</h3>
+            <p>Left screen uses the mouse and keys above. Right screen uses <kbd>Arrow keys</kbd> to walk and turn, <kbd>'</kbd>/<kbd>/</kbd> look, <kbd>Enter</kbd> jump, <kbd>.</kbd> dig, <kbd>,</kbd> place, <kbd>[</kbd>/<kbd>]</kbd> choose, <kbd>P</kbd> backpack. A game controller also works for the right screen.</p></div>
           <div><h3>Game controllers</h3>
-            <p>Plug one in and it drives Atlas (a second one drives Daddy). Left stick walk, right stick look, <kbd>A</kbd> jump, <kbd>RT</kbd> break, <kbd>LT</kbd> place, <kbd>LB</kbd>/<kbd>RB</kbd> items, <kbd>Y</kbd> backpack, <kbd>Back</kbd> travel.</p></div>
-          <div><h3>Everyone</h3>
-            <p><kbd>T</kbd> travel map, <kbd>V</kbd> close-up camera, <kbd>Esc</kbd> pause. The game saves by itself.</p></div>
+            <p>Left stick walk, right stick look, <kbd>A</kbd> jump, <kbd>RT</kbd> dig, <kbd>LT</kbd> place, <kbd>LB</kbd>/<kbd>RB</kbd> choose, <kbd>Y</kbd> backpack, <kbd>Back</kbd> travel.</p></div>
         </div>
       </details>
     </div>

@@ -27,10 +27,13 @@ const store = {
 
 // ---------------- Title screen ----------------
 const saved = store.get();
-if (TOUCH) document.querySelector('input[name=mode][value=atlas]')?.click();
+document.documentElement.classList.toggle('is-touch', TOUCH);
+document.querySelector('.devnote').textContent = TOUCH
+  ? 'This iPad will use touch controls, whoever is playing.'
+  : 'This laptop will use keyboard and mouse, whoever is playing.';
 if (saved && saved.version === 1) {
   $('continueBtn').classList.remove('hidden');
-  if (!TOUCH) document.querySelector(`input[name=mode][value=${saved.mode}]`)?.click();
+  if (!(TOUCH && saved.mode === 'together')) document.querySelector(`input[name=mode][value=${saved.mode}]`)?.click();
   document.querySelector(`input[name=type][value=${saved.type}]`)?.click();
 }
 const choice = (name) => document.querySelector(`input[name=${name}]:checked`).value;
@@ -258,6 +261,15 @@ class Game {
     this.clouds = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshBasicMaterial({ map: ct, transparent: true, opacity: 0.85, fog: false, depthWrite: false, side: THREE.DoubleSide }));
     this.clouds.rotation.x = -Math.PI / 2; this.clouds.position.set(W / 2, 118, D / 2);
     this.scene.add(this.clouds);
+    // open sea all around the island, so the edge of the map is water, not a void
+    const seaM = new THREE.MeshBasicMaterial({ color: 0x2f6fb8 });
+    this.seaMat = seaM;
+    const ext = 700, y = 20.86;
+    for (const [x0, z0, x1, z1] of [[-ext, -ext, W + ext, 0], [-ext, D, W + ext, D + ext], [-ext, 0, 0, D], [W, 0, W + ext, D]]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), seaM);
+      m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+      this.scene.add(m);
+    }
   }
 
   // ---------- chunks ----------
@@ -652,6 +664,13 @@ class Game {
       if (!p.collides(this.world, tx, p.pos.y + 1.05, tz) && !p.collides(this.world, p.pos.x, p.pos.y + 1.05, p.pos.z)) p.vel.y = 8.2;
     }
     if (p.pos.y < -8) this.placeAt(p, this.spawns[3].x, this.spawns[3].z);
+    // the edge of the world: a gentle invisible wall and a friendly note
+    const m = 1.5;
+    if (p.pos.x < m || p.pos.z < m || p.pos.x > W - m || p.pos.z > D - m) {
+      p.pos.x = Math.max(m, Math.min(W - m, p.pos.x)); p.pos.z = Math.max(m, Math.min(D - m, p.pos.z));
+      const t = performance.now();
+      if (!p.edgeT || t - p.edgeT > 6000) { p.edgeT = t; this.toast(this.players.indexOf(p), 'The sea is too deep out here. Turn back!'); }
+    }
     p.invuln = Math.max(0, p.invuln - dt);
     p.sinceHit += dt;
     if (!p.creative && p.hearts < MAX_HEARTS && p.sinceHit > 6) { p.regen = (p.regen || 0) + dt; if (p.regen > 4) { p.regen = 0; p.hearts++; } }
@@ -786,6 +805,7 @@ class Game {
     this.mats[0].color.setRGB(L, L, L * (sky.night ? 1.15 : 1));
     this.mats[1].color.copy(this.mats[0].color);
     this.mats[2].color.setRGB(Math.max(0.35, L), Math.max(0.35, L), Math.max(0.45, L));
+    this.seaMat.color.setRGB(0.18 * Math.max(0.35, L), 0.44 * Math.max(0.35, L), 0.72 * Math.max(0.45, L));
     this.amb.intensity = 0.5 + L * 0.9;
     this.sun.intensity = Math.max(0, sky.elev) * 1.6;
     this.stars.material.opacity = Math.max(0, Math.min(1, -sky.elev * 3));
