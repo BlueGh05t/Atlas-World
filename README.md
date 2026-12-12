@@ -14,6 +14,14 @@ The world mixes four real places, rebuilt in voxels:
 - **Atlas**: a tall cat-girl with shoulder-length hair, orange ears and tail, and a striped purple, red, blue and pink dress.
 - **Daddy**: tall, rugged, blue eyes, clean-shaven, plaid flannel and jeans.
 
+## What's new
+- **Minecraft-style hotbar**: whatever you hold is what you use. Pickaxes dig rock faster, swords hit harder, blocks get placed.
+- **Backpack (E, P, Y or the iPad button)**: move things between your backpack and hotbar, and a crafting panel with **Make** buttons that shows what you can make right now.
+- **First-time tutorial** worded for each player's controls.
+- **iPad touch controls**: joystick, drag to look, tap to place, press and hold to dig.
+- **Underground**: caves (some open to the surface), Deepstone, gravel, coal, copper, iron, gold and rare Starshine Gems, snow on high mountains, iron and Starshine tools. Caves get dark, so bring lanterns.
+- **Online play**: run the server on a VPS and join from anywhere with a secret world code. See [DEPLOY.md](DEPLOY.md).
+
 ## How to play
 Open `index.html` through any static web server (for example `python3 -m http.server`) and pick:
 - **Together** (split screen, Daddy on the left, Atlas on the right), **Just Atlas**, or **Just Daddy**
@@ -26,8 +34,8 @@ Open `index.html` through any static web server (for example `python3 -m http.se
 | Jump | Space | Enter | A |
 | Break / bonk | Left click (hold) | `.` (hold) | RT |
 | Place | Right click or F | `,` | LT |
-| Pick item | Q / E, wheel, 1-9 | `[` / `]` | LB / RB |
-| Craft | C | P | Y |
+| Choose what you hold | 1-9, wheel | `[` / `]` | LB / RB |
+| Backpack and crafting | E | P | Y |
 
 `T` opens the travel map, `V` toggles the close-up camera, `Esc` pauses. The first gamepad drives Atlas, a second drives Daddy.
 

@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Atlas World</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
@@ -38,15 +39,25 @@
         <button id="continueBtn" class="big hidden">Continue our world</button>
         <button id="newBtn" class="big">Start a new world</button>
       </div>
+      <fieldset id="online" class="hidden">
+        <legend>Play online together</legend>
+        <label><input type="radio" name="who" value="Atlas"> I'm Atlas</label>
+        <label><input type="radio" name="who" value="Daddy" checked> I'm Daddy</label>
+        <label class="code">World code <input id="worldCode" type="password" autocomplete="off" placeholder="secret code"></label>
+        <button id="joinBtn" class="big">Join our online world</button>
+        <p class="tiny" id="onlineMsg">Both of you join with the same world code. The world is saved on your server.</p>
+      </fieldset>
       <details>
         <summary>Controls</summary>
         <div class="ctl">
           <div><h3>Daddy (left screen)</h3>
-            <p><kbd>W A S D</kbd> walk, <kbd>mouse</kbd> look (click the screen first)<br><kbd>Space</kbd> jump<br><kbd>Left click</kbd> hold to break or bonk<br><kbd>Right click</kbd> or <kbd>F</kbd> place block<br><kbd>Q</kbd>/<kbd>E</kbd> or wheel: pick item, <kbd>1</kbd>-<kbd>9</kbd> slots<br><kbd>C</kbd> crafting</p></div>
+            <p><kbd>W A S D</kbd> walk, <kbd>mouse</kbd> look (click the screen first)<br><kbd>Space</kbd> jump<br><kbd>1</kbd>-<kbd>9</kbd> or wheel: choose what you hold<br><kbd>Left click</kbd> hold to dig or bonk (with what you hold)<br><kbd>Right click</kbd> or <kbd>F</kbd> place the block you hold<br><kbd>E</kbd> backpack and crafting</p></div>
           <div><h3>Atlas (right screen)</h3>
-            <p><kbd>Arrow keys</kbd> walk and turn<br><kbd>'</kbd> look up, <kbd>/</kbd> look down<br><kbd>Enter</kbd> jump<br><kbd>.</kbd> hold to break or bonk<br><kbd>,</kbd> place block<br><kbd>[</kbd>/<kbd>]</kbd> pick item, <kbd>P</kbd> crafting</p></div>
+            <p><kbd>Arrow keys</kbd> walk and turn<br><kbd>'</kbd> look up, <kbd>/</kbd> look down<br><kbd>Enter</kbd> jump<br><kbd>.</kbd> hold to break or bonk<br><kbd>,</kbd> place block<br><kbd>[</kbd>/<kbd>]</kbd> choose what you hold, <kbd>P</kbd> backpack</p></div>
+          <div><h3>iPad</h3>
+            <p>Left thumb: joystick to walk. Right side: drag to look. <b>Tap</b> to place a block, <b>press and hold</b> to dig. Tap a square at the bottom to hold that item. Buttons for Jump, Backpack, Travel and Menu.</p></div>
           <div><h3>Game controllers</h3>
-            <p>Plug one in and it drives Atlas (a second one drives Daddy). Left stick walk, right stick look, <kbd>A</kbd> jump, <kbd>RT</kbd> break, <kbd>LT</kbd> place, <kbd>LB</kbd>/<kbd>RB</kbd> items, <kbd>Y</kbd> crafting, <kbd>Back</kbd> travel.</p></div>
+            <p>Plug one in and it drives Atlas (a second one drives Daddy). Left stick walk, right stick look, <kbd>A</kbd> jump, <kbd>RT</kbd> break, <kbd>LT</kbd> place, <kbd>LB</kbd>/<kbd>RB</kbd> items, <kbd>Y</kbd> backpack, <kbd>Back</kbd> travel.</p></div>
           <div><h3>Everyone</h3>
             <p><kbd>T</kbd> travel map, <kbd>V</kbd> close-up camera, <kbd>Esc</kbd> pause. The game saves by itself.</p></div>
         </div>
@@ -78,7 +89,7 @@
     <div class="card">
       <h2>Where should we go?</h2>
       <div id="travelList" class="travel"></div>
-      <p class="tiny">Press 1 to 4, or click a place. Both players travel together.</p>
+      <p class="tiny" id="travelNote">Press 1 to 4, or click a place. Both players travel together.</p>
       <button id="travelClose">Stay here</button>
     </div>
   </section>

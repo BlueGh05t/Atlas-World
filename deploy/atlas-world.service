@@ -1,0 +1,14 @@
+[Unit]
+Description=Atlas World game server
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/atlas-world
+Environment=PORT=8080
+EnvironmentFile=/opt/atlas-world/.env
+ExecStart=/usr/bin/node server/server.js
+Restart=always
+User=atlas
+
+[Install]
+WantedBy=multi-user.target

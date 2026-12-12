@@ -1,0 +1,4 @@
+# Replace game.example.com with your domain (point its DNS A record at the VPS first).
+game.example.com {
+  reverse_proxy localhost:8080
+}

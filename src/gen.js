@@ -3,6 +3,7 @@ import { B } from './blocks.js';
 import { World, W, D, H, SEA } from './world.js';
 import { fbm, hash2, rng, smoothstep, lerp } from './noise.js';
 import { Builder } from './build.js';
+import { placeOres, carveCaves } from './underground.js';
 import * as tallinn from './regions/tallinn.js';
 import * as skopje from './regions/skopje.js';
 import * as sandiego from './regions/sandiego.js';
@@ -101,8 +102,10 @@ export async function generate(onProgress = () => {}) {
       } else if (h <= SEA + 1 && reg !== 1) { top = B.SAND; under = B.SAND; }
       if (reg === 3 && z > 400) { top = B.SAND; under = B.SAND; }
       if (reg === 1 && h > 44 && fbm(x * 0.1, z * 0.1, 8) > 0.5) { top = B.STONE; under = B.STONE; }
+      if (reg === 1 && h >= 52 - fbm(x * 0.08, z * 0.08, 31) * 6) top = B.SNOW;
       world.g(x, 0, z, B.BEDROCK);
-      for (let y = 1; y < h - 3; y++) world.g(x, y, z, B.STONE);
+      const deep = 7 + Math.floor(hash2(x >> 3, z >> 3, 30) * 5);
+      for (let y = 1; y < h - 3; y++) world.g(x, y, z, y < deep ? B.DEEPSTONE : B.STONE);
       for (let y = Math.max(1, h - 3); y < h; y++) world.g(x, y, z, under);
       world.g(x, h, z, top);
       for (let y = h + 1; y <= SEA; y++) world.g(x, y, z, B.WATER);
@@ -128,13 +131,19 @@ export async function generate(onProgress = () => {}) {
     spawns.push({ name: R.NAME, label: out.spawn.label, x: out.spawn.x, z: out.spawn.z });
   }
 
-  // 3. Decoration (trees, palms, flowers) outside landmarks
+  // 3. Underground: ores, gravel and caves (caves avoid landmarks)
+  onProgress(0.8, 'Digging caves'); await tick();
+  placeOres(world, hm);
+  carveCaves(world, hm, reserved);
+
+  // 4. Decoration (trees, palms, flowers) outside landmarks
   onProgress(0.85, 'Planting trees'); await tick();
   decorate(b, hm, reserved);
   let chests = 0;
   for (let i = 0; i < world.data.length; i++) if (world.data[i] === B.CHEST) chests++;
 
   world.genMode = false;
+  world.hm = hm;
   world.scanLanterns();
   onProgress(0.95, 'Almost ready');
   return { world, hm, places, spawns, chests };

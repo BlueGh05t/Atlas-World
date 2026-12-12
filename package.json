@@ -1,0 +1,15 @@
+{
+  "name": "atlas-world",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Atlas World: a voxel world for a dad and daughter, with an online server",
+  "type": "module",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

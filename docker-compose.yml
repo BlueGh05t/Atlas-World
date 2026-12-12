@@ -1,0 +1,10 @@
+services:
+  atlas-world:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - WORLD_CODE=${WORLD_CODE:?Set WORLD_CODE in the .env file}
+    volumes:
+      - ./data:/data

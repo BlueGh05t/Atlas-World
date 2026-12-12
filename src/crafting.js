@@ -9,6 +9,11 @@ export const RECIPES = [
   { out: [I.WOOD_SWORD, 1], need: [[B.PLANKS, 2], [I.STICK, 1]] },
   { out: [I.STONE_PICK, 1], need: [[B.COBBLE, 3], [I.STICK, 2]] },
   { out: [I.STONE_SWORD, 1], need: [[B.COBBLE, 2], [I.STICK, 1]] },
+  { out: [I.IRON_PICK, 1], need: [[I.IRON, 3], [I.STICK, 2]] },
+  { out: [I.IRON_SWORD, 1], need: [[I.IRON, 2], [I.STICK, 1]] },
+  { out: [I.GEM_PICK, 1], need: [[I.GEM, 3], [I.STICK, 2]] },
+  { out: [I.GEM_SWORD, 1], need: [[I.GEM, 2], [I.STICK, 1]] },
+  { out: [B.LANTERN, 2], need: [[I.COAL, 1], [I.STICK, 1]] },
   { out: [B.GLASS, 1], need: [[B.SAND, 1]] },
   { out: [B.LANTERN, 2], need: [[B.GLASS, 1], [I.GLOW_DUST, 1]] },
   { out: [B.LANTERN, 1], need: [[I.STICK, 1], [I.GLOW_DUST, 1]] },
@@ -25,6 +30,11 @@ export const RECIPES = [
   { out: [B.SANDSTONE, 2], need: [[B.SAND, 2], [B.COBBLE, 1]] },
   { out: [B.MARBLE, 1], need: [[B.LIMESTONE, 2]] },
   { out: [B.LIGHT, 1], need: [[B.WHITE, 1], [I.GLOW_DUST, 2]] },
+  { out: [B.GOLD, 1], need: [[I.GOLD_NUGGET, 4]] },
+  { out: [B.COPPER, 2], need: [[I.COPPER, 2]] },
+  { out: [B.STEEL_BLUE, 4], need: [[I.IRON, 1], [B.BLUE, 1]] },
+  { out: [B.GEM_BLOCK, 1], need: [[I.GEM, 4]] },
+  { out: [B.COBBLE, 1], need: [[B.GRAVEL, 2]] },
 ];
 
 export const canCraft = (p, rc) => rc.need.every(([id, n]) => p.count(id) >= n);
@@ -32,6 +42,6 @@ export const canCraft = (p, rc) => rc.need.every(([id, n]) => p.count(id) >= n);
 export function craft(p, rc) {
   if (!canCraft(p, rc)) return false;
   for (const [id, n] of rc.need) p.remove(id, n);
-  p.add(rc.out[0], rc.out[1]);
-  return true;
+  const left = p.add(rc.out[0], rc.out[1]);
+  return left === 0 ? true : 'full';
 }

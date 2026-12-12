@@ -72,9 +72,9 @@ export class Input {
     s.jump = this.key('Space');
     s.breakHeld = this.mouseL || this.key('KeyR');
     s.place = this.mouseRPressed || this.hit('KeyF');
-    s.next = this.wheel > 0 || this.hit('KeyE');
-    s.prev = this.wheel < 0 || this.hit('KeyQ');
-    s.craft = this.hit('KeyC');
+    s.next = this.wheel > 0;
+    s.prev = this.wheel < 0;
+    s.craft = this.hit('KeyE') || this.hit('KeyC');
     s.up = this.hit('KeyW'); s.down = this.hit('KeyS'); s.select = this.hit('Space');
     for (let i = 1; i <= 9; i++) if (this.hit('Digit' + i)) s.slot = i - 1;
     return s;

@@ -68,6 +68,25 @@ export function meshChunk(world, cx, cz) {
   for (let y = H - 1; y >= 0 && !maxY; y--)
     for (let z = 0; z < CHUNK && !maxY; z++) for (let x = 0; x < CHUNK; x++) if (get(x0 + x, y, z0 + z) !== B.AIR) { maxY = y; break; }
 
+  // Underground darkness: below the original ground surface it gets darker, lanterns light it up.
+  const hm = world.hm;
+  const lamps = [];
+  for (const i of world.lanterns) {
+    const lx = i % 512, lz = Math.floor(i / 512) % 512;
+    if (lx >= x0 - 8 && lx < x0 + CHUNK + 8 && lz >= z0 - 8 && lz < z0 + CHUNK + 8) lamps.push(lx + 0.5, Math.floor(i / (512 * 512)) + 0.5, lz + 0.5);
+  }
+  const lightAt = (x, y, z) => {
+    if (!hm || x < 0 || z < 0 || x >= 512 || z >= 512) return 1;
+    const depth = hm[x + z * 512] - y;
+    let L = depth <= 1 ? 1 : Math.max(0.2, 1 - (depth - 1) * 0.16);
+    if (L < 1) for (let k = 0; k < lamps.length; k += 3) {
+      const dx = lamps[k] - x - 0.5, dy = lamps[k + 1] - y - 0.5, dz = lamps[k + 2] - z - 0.5;
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (d < 9) L = Math.max(L, 1 - d / 9);
+    }
+    return L;
+  };
+
   for (let y = 0; y <= maxY; y++) for (let lz = 0; lz < CHUNK; lz++) for (let lx = 0; lx < CHUNK; lx++) {
     const x = x0 + lx, z = z0 + lz;
     const id = get(x, y, z);
@@ -103,6 +122,7 @@ export function meshChunk(world, cx, cz) {
       if (isWater && get(x, y + 1, z) !== B.WATER) topLower = 0.12;
       // AO per corner
       const ax = F.n[0] !== 0 ? 1 : 0, ay = F.n[1] !== 0 ? 1 : 0;
+      const FL = (d.render === 'glow' || isWater) ? 1 : lightAt(nx, ny, nz);
       for (let k = 0; k < 4; k++) {
         const c = F.c[k];
         p[k][0] = x + c[0]; p[k][1] = y + c[1] - (c[1] === 1 ? topLower : 0); p[k][2] = z + c[2];
@@ -114,7 +134,7 @@ export function meshChunk(world, cx, cz) {
         else if (ay) { s1 = op(x + dx, ny, z); s2 = op(x, ny, z + dz); cc = op(x + dx, ny, z + dz); }
         else { s1 = op(x + dx, y, nz); s2 = op(x, y + dy, nz); cc = op(x + dx, y + dy, nz); }
         const ao = (s1 && s2) ? 0 : 3 - (s1 + s2 + cc);
-        cols[k] = AO[ao] * F.s;
+        cols[k] = AO[ao] * F.s * FL;
       }
       uvq[0] = [u0, v0]; uvq[1] = [u1, v0]; uvq[2] = [u1, v1]; uvq[3] = [u0, v1];
       buf.quad(p, uvq, cols, cols[0] + cols[2] < cols[1] + cols[3]);

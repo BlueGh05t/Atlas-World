@@ -1,6 +1,6 @@
 // Physics bodies, players, inventory and voxel ray casting.
 import * as THREE from 'three';
-import { B, BLOCKS, I, ITEMS } from './blocks.js';
+import { B, BLOCKS, I, ITEMS, stackMax } from './blocks.js';
 
 export class Body {
   constructor(w, h) {
@@ -59,7 +59,8 @@ export class Player extends Body {
     this.name = name; this.model = model; this.color = color;
     this.yaw = 0; this.pitch = -0.15;
     this.hearts = MAX_HEARTS; this.invuln = 0; this.sinceHit = 99;
-    this.inv = new Map(); this.order = []; this.sel = 0;
+    this.slots = new Array(36).fill(null); this.sel = 0; this.invVersion = 0;
+    this.tut = 0;              // tutorial step
     this.creative = false;
     this.breaking = null;      // {x,y,z,t}
     this.target = null;        // ray hit
@@ -74,54 +75,60 @@ export class Player extends Body {
   }
   eye(v = new THREE.Vector3()) { return v.set(this.pos.x, this.pos.y + 1.62, this.pos.z); }
 
-  // ---- inventory ----
-  count(id) { return this.creative && id < 100 ? 999 : (this.inv.get(id) || 0); }
+  // ---- inventory: 36 slots, 0-8 are the hotbar ----
+  count(id) {
+    if (this.creative && id < 100) return 999;
+    let n = 0; for (const s of this.slots) if (s && s.id === id) n += s.n; return n;
+  }
   add(id, n = 1) {
-    if (this.creative && id < 100) return;
-    const had = this.inv.get(id) || 0;
-    this.inv.set(id, had + n);
-    if (!had) this.order.push(id);
+    if (this.creative && id < 100) return 0;
+    const max = stackMax(id);
+    for (const s of this.slots) if (n > 0 && s && s.id === id && s.n < max) { const k = Math.min(n, max - s.n); s.n += k; n -= k; }
+    for (let i = 0; i < this.slots.length && n > 0; i++) if (!this.slots[i]) { const k = Math.min(n, max); this.slots[i] = { id, n: k }; n -= k; }
+    this.invVersion++;
+    return n; // leftover that did not fit
   }
   remove(id, n = 1) {
     if (this.creative && id < 100) return true;
-    const had = this.inv.get(id) || 0;
-    if (had < n) return false;
-    if (had === n) {
-      this.inv.delete(id);
-      const k = this.order.indexOf(id);
-      this.order.splice(k, 1);
-      if (this.sel >= this.order.length) this.sel = Math.max(0, this.order.length - 1);
-      else if (k < this.sel) this.sel--;
-    } else this.inv.set(id, had - n);
+    if (this.count(id) < n) return false;
+    // take from the held slot last so the thing in your hand lasts longest
+    const order = [...this.slots.keys()].filter(i => i !== this.sel).concat([this.sel]);
+    for (const i of order) {
+      const s = this.slots[i];
+      if (!s || s.id !== id || n <= 0) continue;
+      const k = Math.min(n, s.n); s.n -= k; n -= k;
+      if (s.n <= 0) this.slots[i] = null;
+    }
+    this.invVersion++;
     return true;
   }
-  held() { return this.order[this.sel] ?? null; }
-  bestTool(kind) {
-    let best = 1;
-    for (const id of this.order) { const it = ITEMS[id]; if (it && it.tool === kind) best = Math.max(best, it.speed); }
-    return best;
-  }
-  damage() {
-    let d = 1;
-    for (const id of this.order) { const it = ITEMS[id]; if (it && it.damage) d = Math.max(d, it.damage); }
-    return d;
-  }
+  held() { const s = this.slots[this.sel]; return s ? s.id : null; }
+  heldItem() { const h = this.held(); return h != null && h >= 100 ? ITEMS[h] : null; }
+  swap(a, b) { const t = this.slots[a]; this.slots[a] = this.slots[b]; this.slots[b] = t; this.invVersion++; }
+  pickTier() { const it = this.heldItem(); return it && it.tool === 'pick' ? it.tier : 0; }
+  damage() { const it = this.heldItem(); return it && it.damage ? it.damage : (it && it.tool ? 1.5 : 1); }
   breakTime(id) {
     const d = BLOCKS[id];
     if (!d || d.hardness === Infinity) return Infinity;
     if (this.creative) return 0.12;
     let t = d.hardness * 0.75;
-    if (d.tool) t /= this.bestTool(d.tool);
+    const it = this.heldItem();
+    if (d.tool && it && it.tool === d.tool) t /= it.speed;
+    else if (d.tool === 'pick') t *= 1.6; // digging rock by hand is slow
     return Math.max(0.08, t);
   }
+  canHarvest(id) { const d = BLOCKS[id]; return !d.tier || this.creative || this.pickTier() >= d.tier; }
   serialize() {
-    return { pos: this.pos.toArray(), yaw: this.yaw, pitch: this.pitch, hearts: this.hearts, inv: this.order.map(id => [id, this.inv.get(id)]), sel: this.sel };
+    return { pos: this.pos.toArray(), yaw: this.yaw, pitch: this.pitch, hearts: this.hearts, slots: this.slots, sel: this.sel, tut: this.tut };
   }
   restore(s) {
     this.pos.fromArray(s.pos); this.yaw = s.yaw; this.pitch = s.pitch; this.hearts = s.hearts || MAX_HEARTS;
-    this.inv.clear(); this.order = [];
-    for (const [id, n] of s.inv) { this.inv.set(id, n); this.order.push(id); }
-    this.sel = Math.min(s.sel || 0, Math.max(0, this.order.length - 1));
+    this.slots = new Array(36).fill(null);
+    if (s.slots) s.slots.forEach((x, i) => { if (i < 36) this.slots[i] = x && x.n > 0 ? { id: x.id, n: x.n } : null; });
+    else if (s.inv) { this.slots.fill(null); for (const [id, n] of s.inv) this.add(id, n); } // old saves
+    this.sel = Math.max(0, Math.min(8, s.sel || 0));
+    this.tut = s.tut ?? 99;
+    this.invVersion++;
   }
 }
 

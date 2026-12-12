@@ -38,6 +38,12 @@ export class World {
     if (byPlayer) this.edits.set(i, id);
     const cx = x >> 4, cz = z >> 4;
     this.dirty.add(cx + ',' + cz);
+    if (old === B.LANTERN || old === B.LIGHT || id === B.LANTERN || id === B.LIGHT) {
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const a = cx + dx, c = cz + dz;
+        if (a >= 0 && c >= 0 && a < CX && c < CZ) this.dirty.add(a + ',' + c);
+      }
+    }
     const lx = x & 15, lz = z & 15;
     if (lx === 0 && cx > 0) this.dirty.add((cx - 1) + ',' + cz);
     if (lx === 15 && cx < CX - 1) this.dirty.add((cx + 1) + ',' + cz);

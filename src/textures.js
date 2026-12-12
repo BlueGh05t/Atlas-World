@@ -47,6 +47,16 @@ function bricks(base, mortar, bw = 8, bh = 4) {
     }
   };
 }
+function ore(base, cols) {
+  return (ctx, r) => {
+    noisy(ctx, r, base, 24);
+    for (let i = 0; i < 5; i++) {
+      const x = 1 + ((r() * 12) | 0), y = 1 + ((r() * 12) | 0), col = cols[i % cols.length];
+      ctx.fillStyle = rgb(col[0], col[1], col[2]); ctx.fillRect(x, y, 2, 2); ctx.fillRect(x + 1, y + 1, 2, 1);
+      ctx.fillStyle = rgb(col[0] * 0.7, col[1] * 0.7, col[2] * 0.7); ctx.fillRect(x, y + 2, 2, 1);
+    }
+  };
+}
 function flower(petal, center) {
   return (ctx, r) => {
     ctx.clearRect(0, 0, T, T);
@@ -171,6 +181,14 @@ const PAINT = {
   sandstone: (c, r) => { noisy(c, r, [226, 200, 154], 12); for (let y = 3; y < T; y += 5) { c.fillStyle = rgb(200, 172, 124); c.fillRect(0, y, T, 1); } },
   bronze: (c, r) => { noisy(c, r, [150, 108, 54], 26); for (let i = 0; i < 8; i++) px(c, (r() * 16) | 0, (r() * 16) | 0, rgb(100, 140, 110)); },
   snow: (c, r) => { noisy(c, r, [245, 248, 252], 8); },
+  deepstone: (c, r) => { noisy(c, r, [72, 72, 82], 22); for (let y = 2; y < T; y += 4) { c.fillStyle = rgb(58, 58, 66); c.fillRect(0, y, T, 1); } },
+  coal_ore: ore([128, 128, 132], [[30, 30, 34], [55, 55, 60]]),
+  copper_ore: ore([128, 128, 132], [[214, 120, 70], [90, 180, 150]]),
+  iron_ore: ore([128, 128, 132], [[222, 182, 150], [190, 140, 110]]),
+  gold_ore: ore([118, 118, 124], [[255, 214, 60], [255, 245, 160]]),
+  gem_ore: ore([72, 72, 82], [[90, 240, 255], [220, 140, 255]]),
+  gravel: (c, r) => { noisy(c, r, [140, 132, 128], 40); for (let i = 0; i < 14; i++) { c.fillStyle = rgb(100 + r() * 80, 95 + r() * 70, 90 + r() * 70); c.fillRect((r() * 15) | 0, (r() * 15) | 0, 2, 2); } },
+  gem_block: (c, r) => { noisy(c, r, [80, 220, 240], 30); for (let i = 0; i < 10; i++) px(c, (r() * 16) | 0, (r() * 16) | 0, rgb(255, 255, 255)); c.strokeStyle = rgb(40, 140, 170); c.strokeRect(0.5, 0.5, 15, 15); },
 };
 
 export const TILE = {}; // name -> index
@@ -233,11 +251,19 @@ function drawToolIcon(c, id) {
   if (id === I.STICK) { for (let i = 0; i < 10; i++) p(3 + i, 12 - i, 2, 2, i % 2 ? wood : woodL); return; }
   if (id === I.GLOW_DUST) {
     const cols = ['#ffe680', '#fff4c0', '#c9a6ff', '#ffd040'];
-    for (let i = 0; i < 18; i++) p(3 + ((i * 7) % 10), 3 + ((i * 5) % 10), 2, 2, cols[i % 4]);
+    for (let i = 0; i < 9; i++) { const x = 3 + ((i * 7) % 10), y = 3 + ((i * 4) % 10); p(x, y + 1, 3, 1, cols[i % 4]); p(x + 1, y, 1, 3, cols[i % 4]); }
     return;
   }
-  const head = (id === I.WOOD_PICK || id === I.WOOD_SWORD) ? ['#c48a4a', '#e0a865'] : ['#8d8d92', '#bdbdc2'];
-  if (id === I.WOOD_PICK || id === I.STONE_PICK) {
+  const lump = { [I.COAL]: ['#222226', '#4a4a52'], [I.COPPER]: ['#d6784a', '#5ab496'], [I.IRON]: ['#d8b496', '#f2dcc8'], [I.GOLD_NUGGET]: ['#f5c832', '#fff2a0'], [I.GEM]: ['#4ae6ff', '#e08cff'] }[id];
+  if (lump) {
+    p(5, 5, 6, 6, lump[0]); p(4, 7, 8, 3, lump[0]); p(6, 4, 4, 8, lump[0]);
+    p(6, 6, 2, 2, lump[1]); p(9, 8, 1, 1, lump[1]);
+    return;
+  }
+  const heads = { [I.WOOD_PICK]: ['#c48a4a', '#e0a865'], [I.WOOD_SWORD]: ['#c48a4a', '#e0a865'], [I.STONE_PICK]: ['#8d8d92', '#bdbdc2'], [I.STONE_SWORD]: ['#8d8d92', '#bdbdc2'],
+    [I.IRON_PICK]: ['#d9d9de', '#ffffff'], [I.IRON_SWORD]: ['#d9d9de', '#ffffff'], [I.GEM_PICK]: ['#4ae6ff', '#c8f8ff'], [I.GEM_SWORD]: ['#4ae6ff', '#c8f8ff'] };
+  const head = heads[id] || ['#8d8d92', '#bdbdc2'];
+  if (id === I.WOOD_PICK || id === I.STONE_PICK || id === I.IRON_PICK || id === I.GEM_PICK) {
     for (let i = 0; i < 9; i++) p(4 + i, 13 - i, 2, 2, wood);
     for (let i = 0; i < 9; i++) p(5 + i, 2 + Math.abs(4 - i) * 0.6, 2, 2, i % 2 ? head[0] : head[1]);
     return;

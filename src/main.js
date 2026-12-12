@@ -1,6 +1,6 @@
-// Atlas World: main game loop, rendering, split screen, HUD, saving.
+// Atlas World: main game loop, rendering, split screen, HUD, saving, online play.
 import * as THREE from 'three';
-import { B, BLOCKS, I, ITEMS, itemName, isPlaceable, BUILDER_PALETTE } from './blocks.js';
+import { B, BLOCKS, I, itemName, isPlaceable, BUILDER_PALETTE, TIER_NAME } from './blocks.js';
 import { buildAtlas, itemIcon } from './textures.js';
 import { generate } from './gen.js';
 import { W, D, H, CHUNK, CX, CZ } from './world.js';
@@ -9,48 +9,72 @@ import { Player, raycast, MAX_HEARTS } from './player.js';
 import { makeAtlas, makeDaddy } from './characters.js';
 import { Input, merge } from './input.js';
 import { Monsters } from './monsters.js';
-import { RECIPES, canCraft, craft } from './crafting.js';
+import { Backpack } from './backpack.js';
+import { tutorialText, tutorialCheck, TUT_STEPS } from './tutorial.js';
+import { TouchControls, isTouchDevice } from './touch.js';
+import { Net, onlineAvailable } from './net.js';
 
 const SAVE_KEY = 'atlasworld.save.v1';
 const DAY_LEN = 600;          // seconds for a full day
-const RENDER_R = 7;           // chunk radius drawn around each player
+const TOUCH = isTouchDevice();
+const RENDER_R = TOUCH ? 6 : 7;
 const $ = (id) => document.getElementById(id);
 
 const store = {
-  get() { try { return JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return null; } },
-  set(v) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  get(k = SAVE_KEY) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(v, k = SAVE_KEY) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
 
 // ---------------- Title screen ----------------
 const saved = store.get();
+if (TOUCH) document.querySelector('input[name=mode][value=atlas]')?.click();
 if (saved && saved.version === 1) {
   $('continueBtn').classList.remove('hidden');
-  document.querySelector(`input[name=mode][value=${saved.mode}]`)?.click();
+  if (!TOUCH) document.querySelector(`input[name=mode][value=${saved.mode}]`)?.click();
   document.querySelector(`input[name=type][value=${saved.type}]`)?.click();
 }
 const choice = (name) => document.querySelector(`input[name=${name}]:checked`).value;
-$('newBtn').onclick = () => start(choice('mode'), choice('type'), null);
-$('continueBtn').onclick = () => start(choice('mode'), choice('type'), saved);
+$('newBtn').onclick = () => start(choice('mode'), choice('type'), null, null);
+$('continueBtn').onclick = () => start(choice('mode'), choice('type'), saved, null);
+
+// Online play is offered when the page is served by the Atlas World server
+onlineAvailable().then((info) => {
+  if (!info) return;
+  $('online').classList.remove('hidden');
+  const prev = store.get('atlasworld.online') || {};
+  if (prev.code) $('worldCode').value = prev.code;
+  const who = prev.name || (TOUCH ? 'Atlas' : 'Daddy');
+  document.querySelector(`input[name=who][value=${who}]`)?.click();
+  $('joinBtn').onclick = async () => {
+    const name = choice('who'), code = $('worldCode').value.trim();
+    $('onlineMsg').textContent = 'Connecting...';
+    const net = new Net();
+    try {
+      const welcome = await net.connect(name, code);
+      store.set({ name, code }, 'atlasworld.online');
+      start(name === 'Atlas' ? 'atlas' : 'daddy', choice('type'), null, { net, welcome, name });
+    } catch (e) { $('onlineMsg').textContent = e.message; }
+  };
+});
 
 let G = null; // the running game
 
-async function start(mode, type, save) {
+async function start(mode, type, save, online) {
   $('start').classList.add('hidden');
   $('loading').classList.remove('hidden');
   const prog = (f, msg) => { $('loadBar').style.width = Math.round(f * 100) + '%'; $('loadMsg').textContent = msg; };
   const gen = await generate(prog);
-  G = new Game(gen, mode, type, save);
+  G = new Game(gen, mode, type, save, online);
   prog(0.97, 'Getting ready'); await new Promise(r => setTimeout(r, 0));
   G.prebuild();
   $('loading').classList.add('hidden');
-  $('menuBtn').classList.remove('hidden');
+  if (!TOUCH) $('menuBtn').classList.remove('hidden');
   G.run();
 }
 
 // ---------------- Sky ----------------
 const SKY_DAY = new THREE.Color('#8ecbff'), SKY_SET = new THREE.Color('#ffb070'), SKY_NIGHT = new THREE.Color('#0d1638');
 function skyAt(t) {
-  // t: 0..1 day phase. 0-0.5 sun up, 0.5-1 night
   const elev = Math.sin(t * Math.PI * 2);
   const c = new THREE.Color();
   if (elev > 0.25) c.copy(SKY_DAY);
@@ -64,24 +88,26 @@ function skyAt(t) {
 
 // ---------------- Game ----------------
 class Game {
-  constructor(gen, mode, type, save) {
+  constructor(gen, mode, type, save, online) {
     Object.assign(this, gen);
     this.mode = mode; this.type = type;
-    this.discovered = new Set(save?.discovered || []);
-    this.treasures = save?.treasures || 0;
-    this.time = save?.time ?? 0.04;
-    if (save?.edits) { this.world.applyEdits(save.edits); this.world.scanLanterns(); }
+    this.online = online;
+    const w0 = online?.welcome;
+    this.discovered = new Set((w0 ? w0.discovered : save?.discovered) || []);
+    this.treasures = (w0 ? w0.treasures : save?.treasures) || 0;
+    this.time = w0 ? w0.time : (save?.time ?? 0.04);
+    if (w0?.edits) { this.world.applyEdits(w0.edits); this.world.scanLanterns(); }
+    else if (save?.edits) { this.world.applyEdits(save.edits); this.world.scanLanterns(); }
 
     const canvas = $('c');
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1.25 : 1.5));
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(0x8ecbff, 60, RENDER_R * CHUNK - 6);
     this.input = new Input(canvas);
     this.input.enabled = true;
 
-    // materials
     const atlas = buildAtlas();
     this.atlasCanvas = atlas;
     const tex = new THREE.CanvasTexture(atlas);
@@ -95,13 +121,11 @@ class Game {
     ];
     this.chunks = new Map();
 
-    // lights for characters and monsters
     this.amb = new THREE.AmbientLight(0xffffff, 1.2); this.scene.add(this.amb);
     this.sun = new THREE.DirectionalLight(0xffffff, 1.6); this.scene.add(this.sun); this.scene.add(this.sun.target);
     this.buildSky();
 
-    // players
-    this.players = [];
+    // players on this device
     const spawnTI = this.spawns[3];
     const mk = (who) => {
       const model = who === 'Atlas' ? makeAtlas() : makeDaddy();
@@ -113,42 +137,99 @@ class Game {
     if (mode === 'together') this.players = [mk('Daddy'), mk('Atlas')];
     else if (mode === 'atlas') this.players = [mk('Atlas')];
     else this.players = [mk('Daddy')];
-    const ps = save?.players || [];
+    const ps = w0 ? (w0.me ? [{ name: online.name, ...w0.me }] : []) : (save?.players || []);
     this.players.forEach((p, i) => {
       const s = ps.find(x => x.name === p.name);
       if (s) p.restore(s);
-      else { this.placeAt(p, spawnTI.x + (i ? 1.5 : -1.5), spawnTI.z); p.yaw = Math.PI; this.starterKit(p); }
-      if (p.creative) { p.inv.clear(); p.order = [...BUILDER_PALETTE, I.STONE_SWORD]; p.order.forEach(id => p.inv.set(id, 999)); p.sel = Math.min(p.sel, p.order.length - 1); }
-      // selection outline + break overlay, only visible in this player's view
+      else { this.placeAt(p, spawnTI.x + (p.name === 'Atlas' ? 1.5 : -1.5), spawnTI.z); p.yaw = Math.PI; this.starterKit(p); }
+      if (p.creative) this.builderKit(p);
       const sel = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x111111 }));
       const crack = new THREE.Mesh(new THREE.BoxGeometry(1.01, 1.01, 1.01), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.0, depthWrite: false }));
       sel.add(crack); sel.visible = false; this.scene.add(sel);
       p.selBox = sel; p.crack = crack;
+    });
+    // which control scheme each local player uses (for tutorial wording)
+    this.schemes = this.players.map((p, i) => {
+      if (TOUCH && this.players.length === 1) return 'touch';
+      if (mode === 'together') return i === 0 ? 'kbm' : (this.input.padCount() ? 'pad' : 'arrows');
+      return 'kbm';
     });
 
     this.monsters = new Monsters(this.scene, this.world, { hitPlayer: (p, m) => this.hitPlayer(p, m) });
     this.monsters.enabled = type !== 'builder';
 
     document.getElementById('game').classList.toggle('split', this.players.length > 1);
+    document.getElementById('game').classList.toggle('touchmode', TOUCH && this.players.length === 1);
     this.buildHUD();
     this.buildTravel();
     this.bindMenus();
     addEventListener('resize', () => this.resize());
     this.resize();
-    this.saveT = 0; this.placeT = 0; this.paused = false; this.travelOpen = false;
+    this.saveT = 0; this.placeT = 0; this.netT = 0; this.paused = false; this.travelOpen = false;
+    this.remotes = new Map();
+    if (online) this.setupNet(online);
     addEventListener('beforeunload', () => this.save());
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(); });
   }
 
   starterKit(p) {
-    p.add(I.WOOD_PICK, 1); p.add(I.WOOD_SWORD, 1); p.add(B.PLANKS, 24); p.add(B.LANTERN, 8); p.add(B.GLASS, 8); p.add(I.STICK, 4);
-    p.sel = 2;
+    p.slots = new Array(36).fill(null);
+    p.slots[0] = { id: I.WOOD_PICK, n: 1 }; p.slots[1] = { id: I.WOOD_SWORD, n: 1 }; p.slots[2] = { id: B.PLANKS, n: 24 };
+    p.slots[3] = { id: B.LANTERN, n: 8 }; p.slots[4] = { id: B.GLASS, n: 8 }; p.slots[5] = { id: I.STICK, n: 4 };
+    p.sel = 2; p.tut = 0; p.invVersion++;
+  }
+  builderKit(p) {
+    if (!p.slots.slice(0, 9).some(Boolean) || p.slots.some(s => s && s.n > 1)) {
+      p.slots = new Array(36).fill(null);
+      [I.GEM_PICK, B.PLANKS, B.COBBLE, B.GLASS, B.ROOF, B.WHITE, B.PINK, B.LANTERN, B.GRASS].forEach((id, k) => { p.slots[k] = { id, n: 1 }; });
+    }
+    if (p.tut < TUT_STEPS) p.tut = 99;
+    p.invVersion++;
   }
   placeAt(p, x, z) {
     const ix = Math.floor(x), iz = Math.floor(z);
     let y = this.world.topSolid(ix, iz) + 1;
     while (y < H - 2 && (this.world.solid(ix, y, iz) || this.world.solid(ix, y + 1, iz))) y++;
     p.pos.set(x, y, z); p.vel.set(0, 0, 0);
+  }
+
+  // ---------- online ----------
+  setupNet(online) {
+    const net = online.net;
+    this.net = net;
+    for (const o of online.welcome.others || []) this.remoteState(o.name, o.s);
+    net.on('state', (m) => this.remoteState(m.name, m.s));
+    net.on('join', (m) => this.toastAll(`${m.name} joined the world!`));
+    net.on('leave', (m) => {
+      const r = this.remotes.get(m.name);
+      if (r) { this.scene.remove(r.model.root); this.remotes.delete(m.name); }
+      this.toastAll(`${m.name} left the world`);
+    });
+    net.on('edit', (m) => {
+      const i = m.i, x = i % W, z = Math.floor(i / W) % D, y = Math.floor(i / (W * D));
+      this.world.set(x, y, z, m.id, true);
+    });
+    net.on('time', (m) => { this.time = m.time; });
+    net.on('meta', (m) => {
+      for (const n of m.discovered) this.discovered.add(n);
+      this.treasures = m.treasures;
+    });
+    net.on('closed', () => this.toastAll('Lost the connection to the server. Reload the page to rejoin.'));
+  }
+  remoteState(name, s) {
+    if (!s || this.players.some(p => p.name === name)) return;
+    let r = this.remotes.get(name);
+    if (!r) {
+      const model = name === 'Atlas' ? makeAtlas() : makeDaddy();
+      this.scene.add(model.root);
+      r = { model, pos: new THREE.Vector3().fromArray(s.p), target: new THREE.Vector3(), yaw: s.yaw, pitch: 0, sw: false };
+      this.remotes.set(name, r);
+    }
+    r.target.fromArray(s.p); r.yawT = s.yaw; r.pitch = s.pitch; r.sw = s.sw;
+  }
+  setBlock(x, y, z, id) {
+    this.world.set(x, y, z, id, true);
+    if (this.net) this.net.send({ t: 'edit', i: this.world.idx(x, y, z), id });
   }
 
   // ---------- sky dome: sun, moon, stars, clouds ----------
@@ -170,7 +251,6 @@ class Game {
     this.sky.add(this.stars);
     for (const o of [this.sunMesh, this.moonMesh, this.stars]) { o.material.depthWrite = false; o.renderOrder = -1; }
     this.scene.add(this.sky);
-    // blocky clouds
     const cv = document.createElement('canvas'); cv.width = cv.height = 64;
     const c = cv.getContext('2d');
     for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(255,255,255,0.92)'; c.fillRect((Math.random() * 60) | 0, (Math.random() * 60) | 0, 3 + ((Math.random() * 6) | 0), 2 + ((Math.random() * 3) | 0)); }
@@ -208,7 +288,6 @@ class Game {
     }
   }
   updateChunks() {
-    // edits first, so breaking and placing feel instant
     for (const k of [...this.world.dirty]) {
       if (this.chunks.has(k)) { const [cx, cz] = k.split(',').map(Number); this.buildChunk(cx, cz); }
       else this.world.dirty.delete(k);
@@ -242,25 +321,59 @@ class Game {
     this.huds = this.players.map((p, i) => {
       const v = document.createElement('div'); v.className = 'view';
       v.innerHTML = `<div class="under"></div><div class="flash"></div><div class="cross"></div><div class="prog"><i></i></div>
-        <div class="hearts"></div><div class="who" style="color:${p.color}">${p.name}</div><div class="stats"></div>
-        <div class="place"></div><div class="toasts"></div><div class="held"></div><div class="hotbar"></div>
-        <div class="hint"></div><div class="clickme">Click here to look around with the mouse</div>
-        <div class="craft"><h3>${p.name}'s crafting</h3><div class="list"></div><div class="foot"></div></div>`;
+        <div class="hearts"></div><div class="who"></div><div class="stats"></div>
+        <div class="place"></div><div class="tut"><span></span><button type="button">Skip</button></div><div class="toasts"></div><div class="held"></div><div class="hotbar"></div>
+        <div class="hint"></div><div class="clickme"></div>`;
       views.appendChild(v);
       const q = (s) => v.querySelector(s);
+      const who = q('.who'); who.textContent = p.name + (this.online ? ' (online)' : ''); who.style.color = p.color;
       const hud = { v, hearts: q('.hearts'), stats: q('.stats'), place: q('.place'), toasts: q('.toasts'), held: q('.held'), hotbar: q('.hotbar'),
-        flash: q('.flash'), under: q('.under'), prog: q('.prog'), progBar: q('.prog i'), craft: q('.craft'), craftList: q('.craft .list'), craftFoot: q('.craft .foot'),
+        flash: q('.flash'), under: q('.under'), prog: q('.prog'), progBar: q('.prog i'), tut: q('.tut'), tutText: q('.tut span'),
         hint: q('.hint'), clickme: q('.clickme'), last: {} };
-      const usesMouse = (this.mode !== 'together') || i === 0;
-      const usesArrows = (this.mode !== 'together') || i === 1;
-      hud.hint.innerHTML = usesMouse && !usesArrows ? 'Daddy: WASD walk, mouse look, click break, right-click place, C craft'
-        : !usesMouse ? 'Atlas: arrows walk, \' / look, Enter jump, . break, , place, P craft'
-        : 'WASD or arrows walk, mouse to look, click break, right-click place, C craft';
-      hud.usesMouse = usesMouse;
-      hud.craftFoot.textContent = usesMouse && !usesArrows ? 'W/S choose, Space craft, C close (or click a recipe)' : !usesMouse ? 'Arrows choose, Enter craft, P close' : 'W/S choose, Space craft, C close';
-      setTimeout(() => { hud.hint.style.opacity = 0; }, 25000);
+      q('.tut button').onclick = () => { p.tut = 99; };
+      const scheme = this.schemes[i];
+      hud.usesMouse = scheme === 'kbm';
+      hud.hint.textContent = {
+        kbm: '1-9 or wheel: hold an item. Left click: dig. Right click: place. E: backpack. T: travel.',
+        arrows: 'Arrows walk. [ ] hold item. . dig, , place. P backpack.',
+        pad: 'RB/LB hold item. RT dig, LT place. Y backpack.',
+        touch: '',
+      }[scheme];
+      setTimeout(() => { hud.hint.style.opacity = 0; }, 30000);
+      // hotbar slots you can click or tap
+      for (let k = 0; k < 9; k++) {
+        const s = document.createElement('div'); s.className = 'slot';
+        s.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); p.sel = k; });
+        hud.hotbar.appendChild(s);
+      }
+      hud.slots = [...hud.hotbar.children];
+      hud.pack = new Backpack(this, i, p, v);
+      if (scheme === 'touch') {
+        this.touch = new TouchControls(v, {
+          bag: () => this.toggleBackpack(i),
+          menu: () => this.setPaused(true),
+          travel: () => this.openTravel(true),
+        });
+      }
       return hud;
     });
+  }
+  toggleBackpack(i, open) {
+    const h = this.huds[i], p = this.players[i];
+    const v = open ?? !h.pack.open;
+    if (h.pack.open === v) return;
+    h.pack.show(v);
+    p.menu = v ? {} : null;
+    if (v && h.usesMouse) document.exitPointerLock?.();
+    if (!v) this.tutEvent(i, p, 'close');
+  }
+  onCraft(i, p) { this.tutEvent(i, p, 'craft'); }
+  tutEvent(i, p, ev) {
+    if (p.tut >= TUT_STEPS) return;
+    if (tutorialCheck(p.tut, ev, p)) {
+      p.tut++;
+      if (p.tut >= TUT_STEPS) this.toast(i, 'Great job! You know how to play.');
+    }
   }
   toast(i, text) {
     const h = this.huds[i]; if (!h) return;
@@ -292,29 +405,34 @@ class Game {
       const b = document.createElement('div'); b.textContent = `Treasure ${this.treasures} of ${this.chests}`;
       h.stats.append(a, b);
     }
-    // hotbar: a window of 9 items around the selection
-    const n = p.order.length, start = Math.max(0, Math.min(p.sel - 4, n - 9));
-    p.hotStart = start;
-    const hb = p.order.slice(start, start + 9).map(id => id + ':' + (p.creative ? '' : p.inv.get(id))).join(',') + '|' + p.sel;
+    const hb = p.invVersion + '|' + p.sel;
     if (L.hot !== hb) {
+      const selChanged = L.sel !== p.sel; L.sel = p.sel;
       L.hot = hb;
-      h.hotbar.innerHTML = '';
-      for (let k = 0; k < 9; k++) {
-        const id = p.order[start + k];
-        const s = document.createElement('div'); s.className = 'slot' + (start + k === p.sel ? ' sel' : '');
-        if (id !== undefined) {
-          const img = document.createElement('img'); img.src = itemIcon(this.atlasCanvas, id); img.alt = '';
+      h.slots.forEach((s, k) => {
+        s.className = 'slot' + (k === p.sel ? ' sel' : '');
+        s.innerHTML = '';
+        const it = p.slots[k];
+        if (it) {
+          const img = document.createElement('img'); img.src = itemIcon(this.atlasCanvas, it.id); img.alt = '';
           s.appendChild(img);
-          const c = p.inv.get(id);
-          if (!p.creative && c > 1) { const b = document.createElement('b'); b.textContent = c; s.appendChild(b); }
+          if (!p.creative && it.n > 1) { const b = document.createElement('b'); b.textContent = it.n; s.appendChild(b); }
         }
-        h.hotbar.appendChild(s);
+        if (this.schemes[i] === 'kbm') { const n = document.createElement('i'); n.textContent = k + 1; s.appendChild(n); }
+      });
+      if (selChanged || !L.heldShown) {
+        L.heldShown = true;
+        const held = p.held();
+        h.held.textContent = held != null ? itemName(held) : 'Empty hand';
+        h.held.style.opacity = 1;
+        clearTimeout(h.heldTO); h.heldTO = setTimeout(() => { h.held.style.opacity = 0; }, 2000);
       }
-      const held = p.held();
-      h.held.textContent = held != null ? itemName(held) : 'Empty hands';
-      h.held.style.opacity = 1;
-      clearTimeout(h.heldTO); h.heldTO = setTimeout(() => { h.held.style.opacity = 0; }, 2000);
+      if (h.pack.open) h.pack.render();
     }
+    // tutorial banner
+    const showTut = p.tut < TUT_STEPS && !this.paused;
+    h.tut.style.display = showTut ? 'flex' : 'none';
+    if (showTut) { const t = tutorialText(this.schemes[i], p.tut); if (h.tutText.textContent !== t) h.tutText.textContent = t; }
     h.under.style.display = p.headInWater ? 'block' : 'none';
     const br = p.breaking && p.breaking.t > 0 && isFinite(p.breaking.need);
     h.prog.style.display = br ? 'block' : 'none';
@@ -322,34 +440,6 @@ class Game {
     const cm = this.input.lockFailed ? 'Hold the right mouse button and drag to look around' : 'Click here to look around with the mouse';
     if (h.clickme.textContent !== cm) h.clickme.textContent = cm;
     h.clickme.style.display = (h.usesMouse && !this.input.rDown && !this.input.locked && !this.paused && !this.travelOpen && !p.menu) ? 'block' : 'none';
-  }
-  renderCraft(i, p) {
-    const h = this.huds[i];
-    h.craft.style.display = p.menu ? 'flex' : 'none';
-    if (!p.menu) return;
-    h.craftList.innerHTML = '';
-    RECIPES.forEach((rc, k) => {
-      const row = document.createElement('div');
-      row.className = 'r' + (canCraft(p, rc) ? ' ok' : '') + (k === p.menu.i ? ' sel' : '');
-      const add = (id, n) => {
-        const img = document.createElement('img'); img.src = itemIcon(this.atlasCanvas, id); img.alt = '';
-        const t = document.createElement('span'); t.textContent = '×' + n;
-        row.append(img, t);
-      };
-      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = itemName(rc.out[0]);
-      row.append(nm); add(rc.out[0], rc.out[1]);
-      const eq = document.createElement('span'); eq.className = 'eq'; eq.textContent = 'from'; row.append(eq);
-      rc.need.forEach(([id, n]) => add(id, n));
-      row.onclick = () => { p.menu.i = k; this.doCraft(i, p); };
-      h.craftList.appendChild(row);
-      if (k === p.menu.i) requestAnimationFrame(() => row.scrollIntoView({ block: 'nearest' }));
-    });
-  }
-  doCraft(i, p) {
-    const rc = RECIPES[p.menu.i];
-    if (craft(p, rc)) this.toast(i, `Made ${rc.out[1]} ${itemName(rc.out[0])}`);
-    else this.toast(i, 'Not enough materials yet');
-    this.renderCraft(i, p);
   }
 
   // ---------- menus ----------
@@ -363,11 +453,12 @@ class Game {
       b.onclick = () => this.travelTo(k);
       list.appendChild(b);
     });
+    if (this.online) $('travelNote').textContent = 'Press 1 to 4, or tap a place. Online, each of you travels on your own.';
   }
   openTravel(open) {
     this.travelOpen = open;
     $('travel').classList.toggle('hidden', !open);
-    if (open) { document.exitPointerLock?.(); this.travelSel = 0; }
+    if (open) document.exitPointerLock?.();
   }
   travelTo(k) {
     const s = this.spawns[k];
@@ -383,25 +474,28 @@ class Game {
   }
   bindMenus() {
     $('menuBtn').onclick = () => this.setPaused(true);
-    $('resumeBtn').onclick = () => { this.setPaused(false); this.input.lock(); };
+    $('resumeBtn').onclick = () => { this.setPaused(false); if (!TOUCH) this.input.lock(); };
     $('travelBtn2').onclick = () => { this.setPaused(false); this.openTravel(true); };
-    $('saveBtn').onclick = () => { $('saveNote').textContent = this.save() ? 'Saved in this browser.' : 'Could not save in this browser.'; };
+    $('saveBtn').onclick = () => { $('saveNote').textContent = this.save() ? (this.online ? 'Saved on the server.' : 'Saved in this browser.') : 'Could not save in this browser.'; };
     $('quitBtn').onclick = () => { this.save(); location.reload(); };
     $('travelClose').onclick = () => this.openTravel(false);
     this.canvas.addEventListener('click', () => {
-      if (!this.paused && !this.travelOpen && !this.input.locked && this.huds.some(h => h.usesMouse)) this.input.lock();
+      if (!this.paused && !this.travelOpen && !this.input.locked && this.huds.some((h, i) => h.usesMouse && !this.players[i].menu)) this.input.lock();
     });
   }
 
   // ---------- saving ----------
   save() {
+    if (this.net) {
+      for (const p of this.players) this.net.send({ t: 'player', data: p.serialize() });
+      return true;
+    }
     const data = {
       version: 1, mode: this.mode, type: this.type, time: this.time,
       edits: [...this.world.edits.entries()],
       players: this.players.map(p => ({ name: p.name, ...p.serialize() })),
       discovered: [...this.discovered], treasures: this.treasures, savedAt: Date.now(),
     };
-    // keep players of the other mode too
     const prev = store.get();
     if (prev?.players) for (const op of prev.players) if (!data.players.find(x => x.name === op.name)) data.players.push(op);
     return store.set(data);
@@ -423,93 +517,118 @@ class Game {
       this.toast(i, `Bonk! ${p.name} hopped back to ${best.label}`);
     } else this.toast(i, 'A Gloomling bonked you!');
   }
+  give(p, i, id, n) { if (p.add(id, n) > 0) this.toast(i, 'Your backpack is full'); }
   giveDrop(p, i, id) {
     const d = BLOCKS[id];
     if (d.drop === 'none') return;
-    if (d.drop === 'leaves') { p.add(id, 1); if (Math.random() < 0.25) p.add(I.STICK, 1); return; }
+    if (d.drop === 'leaves') { this.give(p, i, id, 1); if (Math.random() < 0.25) this.give(p, i, I.STICK, 1); return; }
     if (d.drop === 'treasure') { this.openTreasure(p, i); return; }
-    p.add(d.drop ?? id, 1);
+    const out = d.drop ?? id;
+    this.give(p, i, out, 1);
+    if (out === I.GEM) this.toastAll(`${p.name} found a Starshine Gem!`);
   }
   openTreasure(p, i) {
     this.treasures++;
-    const loot = [[B.GOLD, 6], [B.LANTERN, 6], [I.GLOW_DUST, 4], [B.PINK, 12], [B.BLUE, 12], [B.MARBLE, 10], [I.STONE_SWORD, 1], [B.LIGHT, 4], [B.TEAL, 12]];
+    if (this.net) this.net.send({ t: 'treasure' });
+    const loot = [[B.GOLD, 6], [B.LANTERN, 6], [I.GLOW_DUST, 4], [B.PINK, 12], [B.BLUE, 12], [B.MARBLE, 10], [I.IRON, 3], [B.LIGHT, 4], [B.TEAL, 12], [I.GEM, 1]];
     const got = [];
-    for (let k = 0; k < 3; k++) { const [id, n] = loot[Math.floor(Math.random() * loot.length)]; p.add(id, n); got.push(`${n} ${itemName(id)}`); }
+    for (let k = 0; k < 3; k++) { const [id, n] = loot[Math.floor(Math.random() * loot.length)]; this.give(p, i, id, n); got.push(`${n} ${itemName(id)}`); }
     this.toastAll(`${p.name} found a treasure chest!`);
     this.toast(i, 'Inside: ' + got.join(', '));
   }
+  aimDir(p, c) {
+    if (c.aim) {
+      const v = new THREE.Vector3(c.aim.x, c.aim.y, 0.5).unproject(p.camera).sub(p.camera.position).normalize();
+      return v;
+    }
+    return p.forward(new THREE.Vector3());
+  }
   act(i, p, c, dt) {
-    const w = this.world;
-    if (p.menu) {
-      if (c.up) p.menu.i = (p.menu.i + RECIPES.length - 1) % RECIPES.length;
-      if (c.down) p.menu.i = (p.menu.i + 1) % RECIPES.length;
-      if (c.up || c.down) this.renderCraft(i, p);
-      if (c.select) this.doCraft(i, p);
-      if (c.craft) { p.menu = null; this.renderCraft(i, p); }
+    const w = this.world, h = this.huds[i];
+    if (h.pack.open) {
+      h.pack.nav(c);
+      if (c.craft) this.toggleBackpack(i, false);
+      p.breaking = null; p.swinging = false;
       return;
     }
-    if (c.craft) { p.menu = { i: p.menu?.i || 0 }; this.renderCraft(i, p); return; }
+    if (c.craft) { this.toggleBackpack(i, true); return; }
     if (c.view) p.firstPerson = !p.firstPerson;
-    const n = p.order.length;
-    if (n) {
-      if (c.next) p.sel = (p.sel + 1) % n;
-      if (c.prev) p.sel = (p.sel + n - 1) % n;
-      if (c.slot >= 0 && (p.hotStart || 0) + c.slot < n) p.sel = (p.hotStart || 0) + c.slot;
-    }
+    if (c.next) p.sel = (p.sel + 1) % 9;
+    if (c.prev) p.sel = (p.sel + 8) % 9;
+    if (c.slot >= 0) p.sel = c.slot;
+    this.tutEvent(i, p, 'tick');
     // aim
-    const cam = p.camera, dir = p.forward(new THREE.Vector3()), eye = p.eye(new THREE.Vector3());
+    const cam = p.camera, dir = this.aimDir(p, c), eye = p.eye(new THREE.Vector3());
     const reach = 5.5;
-    let hit = raycast(w, cam.position, dir, (p.firstPerson ? 0 : p.camDist) + reach + 1);
+    let hit = raycast(w, cam.position, dir, (p.firstPerson ? 0 : p.camDist) + reach + 1.5);
     if (hit) {
       const dd = Math.hypot(hit.x + 0.5 - eye.x, hit.y + 0.5 - eye.y, hit.z + 0.5 - eye.z);
       if (dd > reach + 0.9) hit = null;
     }
     const mon = this.monsters.pick(cam.position, dir, (p.firstPerson ? 0 : p.camDist) + 4.5);
     const monOk = mon && mon.m.pos.distanceTo(p.pos) < 4.5 && (!hit || mon.dist < hit.dist + 0.5);
-    p.target = hit;
+    p.target = (this.touch && !c.aim) ? null : hit;
     p.attackCd -= dt;
-    p.swinging = c.breakHeld;
+    p.swinging = c.breakHeld || (c.tap && monOk);
+    const attack = () => {
+      p.attackCd = 0.4;
+      const m = mon.m; m.hp -= p.damage(); m.hurt = 0.2;
+      m.vel.x += dir.x * 6; m.vel.z += dir.z * 6; m.vel.y = 5;
+      if (m.hp <= 0) { m.dying = true; m.fade = 0.4; this.give(p, i, I.GLOW_DUST, 1 + (Math.random() < 0.4 ? 1 : 0)); this.toast(i, 'Poof! You got Glow Dust'); }
+      p.breaking = null;
+    };
     if (c.breakHeld) {
-      if (monOk && p.attackCd <= 0) {
-        p.attackCd = 0.4;
-        const m = mon.m; m.hp -= p.damage(); m.hurt = 0.2;
-        m.vel.x += dir.x * 6; m.vel.z += dir.z * 6; m.vel.y = 5;
-        if (m.hp <= 0) { m.dying = true; m.fade = 0.4; p.add(I.GLOW_DUST, 1 + (Math.random() < 0.4 ? 1 : 0)); this.toast(i, 'Poof! You got Glow Dust'); }
-        p.breaking = null;
-      } else if (hit && !monOk) {
-        if (!p.breaking || p.breaking.x !== hit.x || p.breaking.y !== hit.y || p.breaking.z !== hit.z) p.breaking = { x: hit.x, y: hit.y, z: hit.z, t: 0, need: p.breakTime(hit.id) };
-        p.breaking.t += dt;
-        if (p.breaking.t >= p.breaking.need) {
-          const id = w.get(hit.x, hit.y, hit.z);
-          w.set(hit.x, hit.y, hit.z, B.AIR, true);
-          if (!p.creative) this.giveDrop(p, i, id); else if (id === B.CHEST) this.openTreasure(p, i);
-          const above = w.get(hit.x, hit.y + 1, hit.z);
-          if (BLOCKS[above].render === 'cross') { w.set(hit.x, hit.y + 1, hit.z, B.AIR, true); if (!p.creative) this.giveDrop(p, i, above); }
-          p.breaking = null;
+      if (monOk && p.attackCd <= 0) attack();
+      else if (hit && !monOk) {
+        if (!p.canHarvest(hit.id)) {
+          if (!p.breaking || p.breaking.warn !== hit.x + ',' + hit.y + ',' + hit.z) {
+            this.toast(i, `You need ${TIER_NAME[BLOCKS[hit.id].tier]} to dig ${BLOCKS[hit.id].name}`);
+            p.breaking = { warn: hit.x + ',' + hit.y + ',' + hit.z, t: 0, need: Infinity };
+          }
+        } else {
+          if (!p.breaking || p.breaking.x !== hit.x || p.breaking.y !== hit.y || p.breaking.z !== hit.z) p.breaking = { x: hit.x, y: hit.y, z: hit.z, t: 0, need: p.breakTime(hit.id) };
+          p.breaking.t += dt;
+          if (p.breaking.t >= p.breaking.need) {
+            const id = w.get(hit.x, hit.y, hit.z);
+            this.setBlock(hit.x, hit.y, hit.z, B.AIR);
+            if (!p.creative) this.giveDrop(p, i, id); else if (id === B.CHEST) this.openTreasure(p, i);
+            const above = w.get(hit.x, hit.y + 1, hit.z);
+            if (BLOCKS[above].render === 'cross') { this.setBlock(hit.x, hit.y + 1, hit.z, B.AIR); if (!p.creative) this.giveDrop(p, i, above); }
+            p.breaking = null;
+            this.tutEvent(i, p, 'break');
+          }
         }
       }
     } else p.breaking = null;
+    if (c.tap && monOk && p.attackCd <= 0) { attack(); return; }
     if (c.place && hit) {
       const held = p.held();
-      if (held != null && isPlaceable(held) && p.count(held) > 0) {
-        let tx = hit.x + hit.nx, ty = hit.y + hit.ny, tz = hit.z + hit.nz;
-        if (BLOCKS[hit.id].render === 'cross') { tx = hit.x; ty = hit.y; tz = hit.z; }
-        const cur = w.get(tx, ty, tz);
-        const blocked = [...this.players, ...this.monsters.list].some(b => {
-          const hw = b.w / 2;
-          return tx + 1 > b.pos.x - hw && tx < b.pos.x + hw && ty + 1 > b.pos.y && ty < b.pos.y + b.h && tz + 1 > b.pos.z - hw && tz < b.pos.z + hw;
-        });
-        const solidNew = BLOCKS[held].solid;
-        if (w.inBounds(tx, ty, tz) && (cur === B.AIR || cur === B.WATER || BLOCKS[cur].render === 'cross') && !(blocked && solidNew)) {
-          w.set(tx, ty, tz, held, true);
-          p.remove(held, 1);
-        }
+      if (held == null || !isPlaceable(held)) {
+        if (c.place && !c.tap) this.toast(i, held == null ? 'Your hand is empty. Pick a block first.' : `You can't place ${itemName(held)}. Pick a block.`);
+        else if (c.tap && held != null) this.toast(i, `Hold a block to build. You're holding ${itemName(held)}.`);
+        return;
+      }
+      if (p.count(held) <= 0) return;
+      let tx = hit.x + hit.nx, ty = hit.y + hit.ny, tz = hit.z + hit.nz;
+      if (BLOCKS[hit.id].render === 'cross') { tx = hit.x; ty = hit.y; tz = hit.z; }
+      const cur = w.get(tx, ty, tz);
+      const bodies = [...this.players, ...this.monsters.list];
+      for (const r of this.remotes.values()) bodies.push({ w: 0.6, h: 1.8, pos: r.pos });
+      const blocked = bodies.some(b => {
+        const hw = b.w / 2;
+        return tx + 1 > b.pos.x - hw && tx < b.pos.x + hw && ty + 1 > b.pos.y && ty < b.pos.y + b.h && tz + 1 > b.pos.z - hw && tz < b.pos.z + hw;
+      });
+      const solidNew = BLOCKS[held].solid;
+      if (w.inBounds(tx, ty, tz) && (cur === B.AIR || cur === B.WATER || BLOCKS[cur].render === 'cross') && !(blocked && solidNew)) {
+        this.setBlock(tx, ty, tz, held);
+        p.remove(held, 1);
+        this.tutEvent(i, p, 'place');
       }
     }
   }
   movePlayer(p, c, dt) {
     if (this.flying) return; // debug camera
-    if (p.menu) { c.moveX = c.moveZ = 0; c.jump = false; }
+    if (p.menu) { c.moveX = c.moveZ = 0; c.jump = false; c.yaw = c.pitch = 0; }
     p.yaw += c.yaw; p.pitch = Math.max(-1.45, Math.min(1.45, p.pitch + c.pitch));
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
     let wx = fx * c.moveZ + rx * c.moveX, wz = fz * c.moveZ + rz * c.moveX;
@@ -528,7 +647,6 @@ class Game {
     }
     const before = p.pos.clone();
     const { bx, bz } = p.step(this.world, dt);
-    // auto-jump onto one-block steps
     if ((bx || bz) && p.onGround && len > 0.1) {
       const tx = before.x + wx * 0.45, tz = before.z + wz * 0.45;
       if (!p.collides(this.world, tx, p.pos.y + 1.05, tz) && !p.collides(this.world, p.pos.x, p.pos.y + 1.05, p.pos.z)) p.vel.y = 8.2;
@@ -544,13 +662,11 @@ class Game {
     const eye = p.eye(new THREE.Vector3()), dir = p.forward(new THREE.Vector3());
     if (p.firstPerson) { cam.position.copy(eye); }
     else {
-      // pull back behind the head, stop before walls
       let dist = p.camDist;
       for (let s = 0.3; s <= p.camDist; s += 0.15) {
         const x = eye.x - dir.x * s, y = eye.y - dir.y * s + 0.2, z = eye.z - dir.z * s;
         if (this.world.solid(Math.floor(x), Math.floor(y), Math.floor(z))) { dist = Math.max(0.3, s - 0.35); break; }
       }
-      // over-the-shoulder offset to the right, so the character never hides the crosshair
       const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
       let side = 0.75;
       for (let s = 0.1; s <= 0.75; s += 0.15) {
@@ -560,6 +676,7 @@ class Game {
       cam.position.set(eye.x - dir.x * dist + rx * side, eye.y - dir.y * dist + 0.2, eye.z - dir.z * dist + rz * side);
     }
     cam.lookAt(cam.position.x + dir.x, cam.position.y + dir.y, cam.position.z + dir.z);
+    cam.updateMatrixWorld();
   }
   checkPlaces(dt) {
     this.placeT -= dt; if (this.placeT > 0) return; this.placeT = 0.5;
@@ -573,6 +690,7 @@ class Game {
         if (!this.discovered.has(here.name)) {
           this.discovered.add(here.name);
           this.toastAll(`${p.name} discovered ${here.name}!`);
+          if (this.net) this.net.send({ t: 'discover', name: here.name });
         }
       }
       p.lastPlace = here ? here.name : null;
@@ -600,7 +718,10 @@ class Game {
     const dt = this.dt;
     const kbm = inp.kbm(dt), arr = inp.arrows(dt), p0 = inp.pad(0, dt), p1 = inp.pad(1, dt);
     if (this.mode === 'together') return [merge([kbm, p1]), merge([arr, p0])];
-    return [merge([kbm, arr, p0, p1])];
+    const t = this.touch ? this.touch.poll() : null;
+    const m = merge([kbm, arr, p0, p1, t]);
+    if (t) { m.aim = t.aim; m.tap = t.tap; }
+    return [m];
   }
 
   frame(dt) {
@@ -616,14 +737,16 @@ class Game {
       if (anyTravel || inp.hit('Escape')) this.openTravel(false);
     } else if (this.paused) {
       if (anyPause) this.setPaused(false);
+    } else if (this.huds.some(h => h.pack.open) && inp.hit('Escape')) {
+      this.huds.forEach((h, i) => this.toggleBackpack(i, false));
     } else {
       if (anyTravel) this.openTravel(true);
       else if (anyPause && !inp.locked) this.setPaused(true);
     }
 
     const frozen = wasFrozen || this.paused || this.travelOpen;
+    if (!frozen || this.online) this.time = (this.time + dt / DAY_LEN) % 1;
     if (!frozen) {
-      this.time = (this.time + dt / DAY_LEN) % 1;
       this.players.forEach((p, i) => {
         const c = ctrls[i];
         this.act(i, p, c, dt);
@@ -634,6 +757,24 @@ class Game {
     if (!frozen) this.monsters.update(dt, this.players, sky.night);
     this.checkPlaces(dt);
     this.updateChunks();
+
+    // online: send our position ~10 times a second, move the other player smoothly
+    if (this.net) {
+      this.netT -= dt;
+      if (this.netT <= 0) {
+        this.netT = 0.1;
+        const p = this.players[0];
+        this.net.send({ t: 'state', s: { p: p.pos.toArray().map(v => Math.round(v * 100) / 100), yaw: Math.round(p.yaw * 100) / 100, pitch: Math.round(p.pitch * 100) / 100, sw: !!p.swinging } });
+      }
+      for (const r of this.remotes.values()) {
+        const before = r.pos.clone();
+        r.pos.lerp(r.target, Math.min(1, dt * 10));
+        let dy = (r.yawT ?? r.yaw) - r.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.yaw += dy * Math.min(1, dt * 10);
+        r.model.root.position.copy(r.pos); r.model.root.rotation.y = r.yaw;
+        const sp = Math.hypot(r.pos.x - before.x, r.pos.z - before.z) / Math.max(dt, 1e-3);
+        r.model.update(dt, sp, r.sw, r.pitch);
+      }
+    }
 
     // sky + lights
     const under = this.players.length === 1 && this.players[0].headInWater;
@@ -654,7 +795,6 @@ class Game {
     const sd = new THREE.Vector3(Math.cos(sa) * 0.8, Math.sin(sa), 0.35).normalize();
     this.sun.position.copy(sd).multiplyScalar(100);
 
-    // characters
     for (const p of this.players) {
       const r = p.model.root;
       r.position.copy(p.pos);
@@ -664,17 +804,15 @@ class Game {
       r.visible = p.invuln > 0 ? Math.floor(p.invuln * 12) % 2 === 0 : true;
     }
 
-    // render each view
     const n = this.players.length;
     const vw = Math.floor(this.W / n), vh = this.H;
     const r = this.renderer;
     r.setScissorTest(true);
     this.players.forEach((p, i) => {
       this.updateCamera(p, vw / vh);
-      // view-specific visibility
-      this.players.forEach((q, k) => {
+      this.players.forEach((q) => {
         q.selBox.visible = q === p && !!q.target;
-        q.model.root.children[1].visible = q !== p; // name tag
+        q.model.root.children[1].visible = q !== p;
         if (q === p && q.firstPerson) q.model.root.visible = false;
       });
       if (p.target) {
@@ -684,7 +822,6 @@ class Game {
       this.sky.position.copy(p.camera.position);
       this.sunMesh.position.copy(sd).multiplyScalar(300); this.sunMesh.lookAt(0, 0, 0);
       this.moonMesh.position.copy(sd).multiplyScalar(-300); this.moonMesh.lookAt(0, 0, 0);
-      // fog per view for underwater
       if (n > 1) {
         const uw = p.headInWater;
         const col = uw ? new THREE.Color('#1d4f9a') : sky.color;
@@ -698,12 +835,10 @@ class Game {
       this.updateHUD(i, p);
     });
 
-    // autosave
     this.saveT += dt;
-    if (this.saveT > 20) { this.saveT = 0; this.save(); }
+    if (this.saveT > (this.net ? 10 : 20)) { this.saveT = 0; this.save(); }
     inp.endFrame();
   }
 }
 
-// expose for debugging in the console
 window.__atlas = () => G;
