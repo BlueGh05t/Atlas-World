@@ -14,8 +14,7 @@ export class TouchControls {
     el.innerHTML = `<div class="stick"><i></i></div>
       <button class="tbtn jump" aria-label="Jump">Jump</button>
       <button class="tbtn bag" aria-label="Backpack">Backpack</button>
-      <button class="tbtn tmenu" aria-label="Menu">Menu</button>
-      <button class="tbtn travel" aria-label="Travel">Travel</button>`;
+      <button class="tbtn tmenu" aria-label="Menu">Menu</button>`;
     view.appendChild(el);
     this.el = el;
     this.knob = el.querySelector('.stick i');
@@ -24,7 +23,7 @@ export class TouchControls {
     jump.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); this.jumpHeld = true; }, { passive: false });
     jump.addEventListener('touchend', (e) => { e.preventDefault(); this.jumpHeld = false; }, { passive: false });
     const tapBtn = (sel, fn) => el.querySelector(sel).addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false });
-    tapBtn('.bag', buttons.bag); tapBtn('.tmenu', buttons.menu); tapBtn('.travel', buttons.travel);
+    tapBtn('.bag', buttons.bag); tapBtn('.tmenu', buttons.menu);
     for (const b of el.querySelectorAll('.tbtn')) b.addEventListener('touchstart', (e) => { e.stopPropagation(); }, { passive: true });
 
     view.addEventListener('touchstart', (e) => this.start(e), { passive: false });
@@ -36,7 +35,7 @@ export class TouchControls {
   rel(t) { const r = this.view.getBoundingClientRect(); return { x: t.clientX - r.left, y: t.clientY - r.top, w: r.width, h: r.height }; }
   ndc(p) { return { x: (p.x / p.w) * 2 - 1, y: -(p.y / p.h) * 2 + 1 }; }
   start(e) {
-    if (e.target.closest('.pack, .hotbar, .tbtn')) return;
+    if (e.target.closest('.pack, .hotbar, .tbtn, .minimap')) return;
     e.preventDefault();
     for (const t of e.changedTouches) {
       const p = this.rel(t);

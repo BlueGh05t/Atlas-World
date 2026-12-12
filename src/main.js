@@ -13,6 +13,8 @@ import { Backpack } from './backpack.js';
 import { tutorialText, tutorialCheck, TUT_STEPS } from './tutorial.js';
 import { TouchControls, isTouchDevice } from './touch.js';
 import { Net, onlineAvailable } from './net.js';
+import { ZONES, WILDS, zoneAt } from './zones.js';
+import { flagURL, buildBaseMap, drawMap, chime } from './mapui.js';
 
 const SAVE_KEY = 'atlasworld.save.v1';
 const DAY_LEN = 600;          // seconds for a full day
@@ -113,6 +115,7 @@ class Game {
 
     const atlas = buildAtlas();
     this.atlasCanvas = atlas;
+    this.baseMap = buildBaseMap(this.world, atlas, this.zones);
     const tex = new THREE.CanvasTexture(atlas);
     tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -333,7 +336,9 @@ class Game {
     this.huds = this.players.map((p, i) => {
       const v = document.createElement('div'); v.className = 'view';
       v.innerHTML = `<div class="under"></div><div class="flash"></div><div class="cross"></div><div class="prog"><i></i></div>
-        <div class="hearts"></div><div class="who"></div><div class="stats"></div>
+        <div class="hearts"></div><div class="who"></div><div class="city"><img alt=""><div><b></b><span></span></div></div>
+        <canvas class="minimap" width="256" height="256" title="World map (M)"></canvas><div class="stats"></div>
+        <div class="banner"><img alt=""><div><small></small><b></b><span></span></div></div>
         <div class="place"></div><div class="tut"><span></span><button type="button">Skip</button></div><div class="toasts"></div><div class="held"></div><div class="hotbar"></div>
         <div class="hint"></div><div class="clickme"></div>`;
       views.appendChild(v);
@@ -341,12 +346,18 @@ class Game {
       const who = q('.who'); who.textContent = p.name + (this.online ? ' (online)' : ''); who.style.color = p.color;
       const hud = { v, hearts: q('.hearts'), stats: q('.stats'), place: q('.place'), toasts: q('.toasts'), held: q('.held'), hotbar: q('.hotbar'),
         flash: q('.flash'), under: q('.under'), prog: q('.prog'), progBar: q('.prog i'), tut: q('.tut'), tutText: q('.tut span'),
-        hint: q('.hint'), clickme: q('.clickme'), last: {} };
+        hint: q('.hint'), clickme: q('.clickme'), last: {},
+        city: q('.city'), cityFlag: q('.city img'), cityName: q('.city b'), cityPlace: q('.city span'),
+        minimap: q('.minimap'), banner: q('.banner'), bannerFlag: q('.banner img'), bannerSmall: q('.banner small'), bannerName: q('.banner b'), bannerSub: q('.banner span') };
+      hud.mapCtx = hud.minimap.getContext('2d');
+      const openMap = (e) => { e.preventDefault(); e.stopPropagation(); if (!this.paused) this.openTravel(true); };
+      hud.minimap.addEventListener('click', openMap);
+      hud.minimap.addEventListener('touchend', openMap, { passive: false });
       q('.tut button').onclick = () => { p.tut = 99; };
       const scheme = this.schemes[i];
       hud.usesMouse = scheme === 'kbm';
       hud.hint.textContent = {
-        kbm: '1-9 or wheel: hold an item. Left click: dig. Right click: place. E: backpack. T: travel.',
+        kbm: '1-9 or wheel: hold an item. Left click: dig. Right click: place. E: backpack. M: world map.',
         arrows: 'Arrows walk. [ ] hold item. . dig, , place. P backpack.',
         pad: 'RB/LB hold item. RT dig, LT place. Y backpack.',
         touch: '',
@@ -364,7 +375,6 @@ class Game {
         this.touch = new TouchControls(v, {
           bag: () => this.toggleBackpack(i),
           menu: () => this.setPaused(true),
-          travel: () => this.openTravel(true),
         });
       }
       return hud;
@@ -396,11 +406,44 @@ class Game {
   toastAll(text) { this.players.forEach((_, i) => this.toast(i, text)); }
   showPlace(i, name, region) {
     const h = this.huds[i];
+    if (performance.now() < (h.bannerUntil || 0)) return;
     h.place.innerHTML = '';
     const s = document.createElement('small'); s.textContent = region;
     h.place.append(s, document.createTextNode(name));
     h.place.style.opacity = 1;
     clearTimeout(h.placeTO); h.placeTO = setTimeout(() => { h.place.style.opacity = 0; }, 3500);
+  }
+  showBanner(i, z) {
+    const h = this.huds[i], Z = ZONES[z];
+    h.place.style.opacity = 0;
+    h.bannerFlag.src = flagURL(Z.flag);
+    h.bannerSmall.textContent = z === WILDS ? 'Now entering' : 'Welcome to';
+    h.bannerName.textContent = Z.name;
+    h.bannerSub.textContent = Z.sub;
+    h.banner.classList.remove('on'); void h.banner.offsetWidth; h.banner.classList.add('on');
+    h.bannerUntil = performance.now() + 4200;
+    chime(z === WILDS ? 'wilds' : 'city');
+  }
+  setCityLabel(i, z, place) {
+    const h = this.huds[i], Z = ZONES[z];
+    const key = z + '|' + (place || '');
+    if (h.last.city === key) return;
+    h.last.city = key;
+    h.cityFlag.src = flagURL(Z.flag);
+    h.cityName.textContent = Z.name;
+    h.cityPlace.textContent = place || '';
+    h.city.classList.toggle('has-place', !!place);
+  }
+  mapPeople(me) {
+    const out = this.players.map(p => ({ name: p.name, x: p.pos.x, z: p.pos.z, yaw: p.yaw, color: p.color, me: p === me }));
+    for (const [name, r] of this.remotes) out.push({ name, x: r.pos.x, z: r.pos.z, yaw: r.yaw, color: name === 'Atlas' ? '#ff7fbf' : '#9fd0ff', me: false });
+    // draw yourself last so your arrow is on top
+    return out.sort((a, b) => a.me - b.me);
+  }
+  drawMinimaps() {
+    this.huds.forEach((h, i) => {
+      drawMap(h.mapCtx, { base: this.baseMap, places: this.places, discovered: this.discovered, people: this.mapPeople(this.players[i]) });
+    });
   }
   updateHUD(i, p) {
     const h = this.huds[i], L = h.last;
@@ -456,28 +499,35 @@ class Game {
 
   // ---------- menus ----------
   buildTravel() {
-    const list = $('travelList'); list.innerHTML = '';
+    const wrap = $('bigmapWrap');
+    wrap.querySelectorAll('.cityBtn').forEach(b => b.remove());
+    this.bigCtx = $('bigmap').getContext('2d');
     this.spawns.forEach((s, k) => {
-      const b = document.createElement('button');
-      const t = document.createElement('b'); t.textContent = `${k + 1}. ${s.name}`;
-      const sub = document.createElement('span'); sub.textContent = s.label;
-      b.append(t, sub);
-      b.onclick = () => this.travelTo(k);
-      list.appendChild(b);
+      const b = document.createElement('button'); b.className = 'cityBtn';
+      b.style.left = (s.x / W * 100) + '%'; b.style.top = (s.z / D * 100) + '%';
+      const f = document.createElement('img'); f.src = flagURL(ZONES[k].flag); f.alt = '';
+      const t = document.createElement('b'); t.textContent = TOUCH ? s.name : `${k + 1} ${s.name}`;
+      b.append(f, t);
+      b.title = 'Travel to ' + s.label;
+      b.onclick = (e) => { e.stopPropagation(); this.travelTo(k); };
+      wrap.appendChild(b);
     });
-    if (this.online) $('travelNote').textContent = 'Press 1 to 4, or tap a place. Online, each of you travels on your own.';
+    $('travelNote').textContent = (TOUCH ? 'Tap a city to travel there.' : 'Click a city or press 1 to 4 to travel there. M closes the map.')
+      + (this.online ? ' Online, each of you travels on your own.' : this.players.length > 1 ? ' Both players travel together.' : '');
   }
   openTravel(open) {
     this.travelOpen = open;
     $('travel').classList.toggle('hidden', !open);
-    if (open) document.exitPointerLock?.();
+    if (open) { document.exitPointerLock?.(); this.drawBigMap(); }
+  }
+  drawBigMap() {
+    drawMap(this.bigCtx, { base: this.baseMap, places: this.places, discovered: this.discovered, people: this.mapPeople(this.players[0]), labels: true });
   }
   travelTo(k) {
     const s = this.spawns[k];
     this.players.forEach((p, i) => { this.placeAt(p, s.x + (i ? 1.5 : -1.5), s.z); });
     this.openTravel(false);
     this.prebuild();
-    this.toastAll(`Welcome to ${s.name}!`);
   }
   setPaused(v) {
     this.paused = v;
@@ -713,7 +763,32 @@ class Game {
         }
       }
       p.lastPlace = here ? here.name : null;
+      // which city (or The Wilds) are we in? wait a moment so a border wobble does not repeat the banner
+      const z = zoneAt(this.zones, p.pos.x, p.pos.z), first = p.zone == null;
+      if (this.zoneStep(p, z)) {
+        this.showBanner(i, z);
+        if (z !== WILDS && !first) this.players.forEach((_, j) => { if (j !== i) { this.toast(j, `${p.name} arrived in ${ZONES[z].name}`); chime('note'); } });
+      }
+      if (p.zone != null) this.setCityLabel(i, p.zone, p.lastPlace);
     });
+    // the other player online
+    for (const [name, r] of this.remotes) {
+      const first = r.zone == null;
+      const z = zoneAt(this.zones, r.pos.x, r.pos.z);
+      if (this.zoneStep(r, z, true) && z !== WILDS) {
+        this.toastAll(first ? `${name} is in ${ZONES[z].name}` : `${name} arrived in ${ZONES[z].name}`);
+        chime('note');
+      }
+    }
+  }
+  // returns true when someone has properly entered a new zone
+  zoneStep(o, z, now) {
+    if (o.zone === z) { o.zoneCand = null; return false; }
+    if (o.zone == null && !now) { o.zone = z; return true; }
+    if (o.zoneCand === z) o.zoneN++;
+    else { o.zoneCand = z; o.zoneN = 1; }
+    if (o.zoneN >= 2 || o.zone == null) { o.zone = z; o.zoneCand = null; return true; }
+    return false;
   }
 
   resize() {
@@ -747,7 +822,7 @@ class Game {
     this.dt = dt;
     const inp = this.input;
     const ctrls = this.controllers();
-    const anyTravel = ctrls.some(c => c.travel) || inp.hit('KeyT');
+    const anyTravel = ctrls.some(c => c.travel) || inp.hit('KeyT') || inp.hit('KeyM');
     const anyPause = ctrls.some(c => c.pause) || inp.hit('Escape');
 
     const wasFrozen = this.paused || this.travelOpen;
@@ -775,6 +850,8 @@ class Game {
     const sky = skyAt(this.time);
     if (!frozen) this.monsters.update(dt, this.players, sky.night);
     this.checkPlaces(dt);
+    this.mapT = (this.mapT || 0) - dt;
+    if (this.mapT <= 0) { this.mapT = 0.12; this.drawMinimaps(); if (this.travelOpen) this.drawBigMap(); }
     this.updateChunks();
 
     // online: send our position ~10 times a second, move the other player smoothly

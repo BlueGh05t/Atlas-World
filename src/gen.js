@@ -4,6 +4,7 @@ import { World, W, D, H, SEA } from './world.js';
 import { fbm, hash2, rng, smoothstep, lerp } from './noise.js';
 import { Builder } from './build.js';
 import { placeOres, carveCaves } from './underground.js';
+import { computeZones, zoneAt, WILDS } from './zones.js';
 import * as tallinn from './regions/tallinn.js';
 import * as skopje from './regions/skopje.js';
 import * as sandiego from './regions/sandiego.js';
@@ -142,7 +143,8 @@ export async function generate(onProgress = () => {}) {
 
   // 4. Decoration (trees, palms, flowers) outside landmarks
   onProgress(0.85, 'Planting trees'); await tick();
-  decorate(b, hm, reserved);
+  const zones = computeZones(reserved, places);
+  decorate(b, hm, reserved, zones);
   let chests = 0;
   for (let i = 0; i < world.data.length; i++) if (world.data[i] === B.CHEST) chests++;
 
@@ -150,7 +152,7 @@ export async function generate(onProgress = () => {}) {
   world.hm = hm;
   world.scanLanterns();
   onProgress(0.95, 'Almost ready');
-  return { world, hm, places, spawns, chests };
+  return { world, hm, places, spawns, chests, zones };
 }
 
 function nearReserved(reserved, x, z, r) {
@@ -161,7 +163,7 @@ function nearReserved(reserved, x, z, r) {
   return false;
 }
 
-function decorate(b, hm, reserved) {
+function decorate(b, hm, reserved, zones) {
   const w = b.w;
   const r = rng(99);
   for (let z = 2; z < D - 2; z++) for (let x = 2; x < W - 2; x++) {
@@ -173,8 +175,9 @@ function decorate(b, hm, reserved) {
     const h = hash2(x, z, 77);
     const forest = fbm(x * 0.02, z * 0.02, 50);
     if (top === B.GRASS) {
-      let treeP = [0.012, 0.01, 0.004, 0.003][reg] * (0.3 + forest * 1.6);
-      let palmP = [0, 0, 0.006, 0.012][reg];
+      const wild = zoneAt(zones, x, z) === WILDS;
+      let treeP = wild ? 0.03 * (0.5 + forest * 1.4) : [0.012, 0.01, 0.004, 0.003][reg] * (0.3 + forest * 1.6);
+      let palmP = wild ? 0 : [0, 0, 0.006, 0.012][reg];
       if (h < treeP && !nearReserved(reserved, x, z, 3)) { b.tree(x, y, z, r); continue; }
       if (h > 1 - palmP && !nearReserved(reserved, x, z, 3)) { b.palm(x, y, z, r); continue; }
       const f = hash2(x, z, 78);

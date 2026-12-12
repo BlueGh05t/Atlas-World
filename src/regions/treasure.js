@@ -11,9 +11,9 @@ export function build(b, r) {
   const pick = (arr) => arr[Math.floor(r() * arr.length)];
 
   // ---- Gulf Boulevard ----
-  b.flatten(256, 383, 488, 388, G, B.ASPHALT, B.STONE);
-  for (let x = 258; x <= 488; x += 4) b.fill(x, G, 385, x + 1, G, 385, B.YELLOW);
-  for (let x = 262; x <= 486; x += 12) { b.lamp(x, G, 382); b.lamp(x + 6, G, 389); }
+  b.flatten(272, 383, 488, 388, G, B.ASPHALT, B.STONE);
+  for (let x = 274; x <= 488; x += 4) b.fill(x, G, 385, x + 1, G, 385, B.YELLOW);
+  for (let x = 278; x <= 486; x += 12) { b.lamp(x, G, 382); b.lamp(x + 6, G, 389); }
   // John's Pass bridge
   for (let x = 486; x <= 503; x++) {
     const t = (x - 486) / 17, y = G + Math.round(3 * Math.sin(Math.PI * t));
@@ -37,7 +37,7 @@ export function build(b, r) {
   for (let z = 312; z <= 380; z += 10) b.lamp(383, G + 1, z);
 
   // ---- Beach hotels and motels (between road and sand) ----
-  for (let x = 260; x <= 470; x += 21) {
+  for (let x = 281; x <= 470; x += 21) {
     const z = 391, wall = pick(PASTEL);
     b.flatten(x - 1, 390, x + 18, 403, G, B.CONCRETE, B.STONE);
     if (r() < 0.6) {
@@ -52,8 +52,8 @@ export function build(b, r) {
     }
   }
   // shops on the bay side of the road
-  for (let x = 262; x <= 450; x += 13) {
-    if (x > 372 && x < 390) continue;
+  for (let x = 278; x <= 450; x += 13) {
+    if (x > 366 && x < 390) continue;
     b.flatten(x - 1, 371, x + 10, 381, G, B.GRASS, B.DIRT);
     b.house(x, 373, 9, 7, G, { floors: 1, wall: pick(PASTEL), roof: pick([B.WHITE, B.ROOF]), roofType: 'hip', face: 's' });
     b.palm(x + 10, G, 380, r);
@@ -137,7 +137,7 @@ export function build(b, r) {
   }
 
   // ---- Mainland houses ----
-  for (let z = 262; z <= 306; z += 14) for (let x = 262; x <= 498; x += 14) {
+  for (let z = 276; z <= 306; z += 14) for (let x = 284; x <= 498; x += 14) {
     const g = b.ground(x + 4, z + 4);
     if (g < 21 || g > 26) continue;
     if (x > 372 && x < 392) continue; // causeway approach

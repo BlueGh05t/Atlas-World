@@ -52,13 +52,13 @@
         <summary>Controls</summary>
         <div class="ctl">
           <div class="kbonly"><h3>On a laptop</h3>
-            <p><kbd>W A S D</kbd> walk, <kbd>mouse</kbd> look (click the screen first)<br><kbd>Space</kbd> jump<br><kbd>1</kbd>-<kbd>9</kbd> or wheel: choose what you hold<br><kbd>Left click</kbd> hold to dig or bonk (with what you hold)<br><kbd>Right click</kbd> place the block you hold<br><kbd>E</kbd> backpack and crafting, <kbd>T</kbd> travel, <kbd>Esc</kbd> pause</p></div>
+            <p><kbd>W A S D</kbd> walk, <kbd>mouse</kbd> look (click the screen first)<br><kbd>Space</kbd> jump<br><kbd>1</kbd>-<kbd>9</kbd> or wheel: choose what you hold<br><kbd>Left click</kbd> hold to dig or bonk (with what you hold)<br><kbd>Right click</kbd> place the block you hold<br><kbd>E</kbd> backpack and crafting, <kbd>M</kbd> world map and travel, <kbd>Esc</kbd> pause</p></div>
           <div class="touchonly"><h3>On an iPad</h3>
-            <p>Left thumb: joystick to walk. Right side: drag to look around.<br><b>Tap</b> to place a block, <b>press and hold</b> to dig or bonk.<br>Tap a square at the bottom to hold that item.<br>Buttons for Jump, Backpack, Travel and Menu.</p></div>
+            <p>Left thumb: joystick to walk. Right side: drag to look around.<br><b>Tap</b> to place a block, <b>press and hold</b> to dig or bonk.<br>Tap a square at the bottom to hold that item.<br>Buttons for Jump, Backpack and Menu.<br>Tap the little map in the corner to open the world map and travel.</p></div>
           <div class="kbonly"><h3>Two players on one laptop</h3>
             <p>Left screen uses the mouse and keys above. Right screen uses <kbd>Arrow keys</kbd> to walk and turn, <kbd>'</kbd>/<kbd>/</kbd> look, <kbd>Enter</kbd> jump, <kbd>.</kbd> dig, <kbd>,</kbd> place, <kbd>[</kbd>/<kbd>]</kbd> choose, <kbd>P</kbd> backpack. A game controller also works for the right screen.</p></div>
           <div><h3>Game controllers</h3>
-            <p>Left stick walk, right stick look, <kbd>A</kbd> jump, <kbd>RT</kbd> dig, <kbd>LT</kbd> place, <kbd>LB</kbd>/<kbd>RB</kbd> choose, <kbd>Y</kbd> backpack, <kbd>Back</kbd> travel.</p></div>
+            <p>Left stick walk, right stick look, <kbd>A</kbd> jump, <kbd>RT</kbd> dig, <kbd>LT</kbd> place, <kbd>LB</kbd>/<kbd>RB</kbd> choose, <kbd>Y</kbd> backpack, <kbd>Back</kbd> world map.</p></div>
         </div>
       </details>
     </div>
@@ -76,7 +76,7 @@
       <h2>Paused</h2>
       <div class="col">
         <button id="resumeBtn" class="big">Keep playing</button>
-        <button id="travelBtn2">Travel map</button>
+        <button id="travelBtn2">World map</button>
         <button id="saveBtn">Save now</button>
         <button id="quitBtn">Save and go to title</button>
       </div>
@@ -85,11 +85,11 @@
   </section>
 
   <section id="travel" class="screen hidden">
-    <div class="card">
-      <h2>Where should we go?</h2>
-      <div id="travelList" class="travel"></div>
-      <p class="tiny" id="travelNote">Press 1 to 4, or click a place. Both players travel together.</p>
-      <button id="travelClose">Stay here</button>
+    <div class="card mapcard">
+      <div class="maphead"><h2>World map</h2><button id="travelClose">Close map</button></div>
+      <div id="bigmapWrap"><canvas id="bigmap" width="1024" height="1024"></canvas></div>
+      <p class="tiny legend"><span class="dot atlas"></span> Atlas <span class="dot daddy"></span> Daddy <span class="starkey">&#9733;</span> places you found <span class="ring"></span> places still to find</p>
+      <p class="tiny" id="travelNote"></p>
     </div>
   </section>
 </div>

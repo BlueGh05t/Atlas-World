@@ -21,6 +21,8 @@ The world mixes four real places, rebuilt in voxels:
 - **iPad touch controls**: joystick, drag to look, tap to place, press and hold to dig.
 - **Underground**: caves (some open to the surface), Deepstone, gravel, coal, copper, iron, gold and rare Starshine Gems, snow on high mountains, iron and Starshine tools. Caves get dark, so bring lanterns.
 - **Online play**: run the server on a VPS and join from anywhere with a secret world code. See [DEPLOY.md](DEPLOY.md).
+- **Cities and The Wilds**: a "Welcome to..." banner with the flag and a chime when you enter Tallinn, Skopje, San Diego or Treasure Island, and forest called The Wilds between them. The city you are in shows under your hearts, and you get a note when the other player arrives somewhere.
+- **World map**: a small map of the whole world in the top right shows both players and the places you have found. Open the big map with M (or tap it on the iPad) and pick a city to travel there.
 
 ## How to play
 Open `index.html` through any static web server (for example `python3 -m http.server`) and pick:
@@ -37,7 +39,7 @@ Open `index.html` through any static web server (for example `python3 -m http.se
 | Choose what you hold | 1-9, wheel | `[` / `]` | LB / RB |
 | Backpack and crafting | E | P | Y |
 
-`T` opens the travel map, `V` toggles the close-up camera, `Esc` pauses. The first gamepad drives Atlas, a second drives Daddy.
+`M` (or `T`) opens the world map, where you can click a city to travel there. On an iPad, tap the little map in the top right. `V` toggles the close-up camera, `Esc` pauses. The first gamepad drives Atlas, a second drives Daddy.
 
 At night, **Gloomlings** come out. A bonk takes a heart; losing all hearts just hops you back to the nearest town square with all your stuff. Bonk them back to get **Glow Dust** for lanterns. Lanterns keep them away.
 

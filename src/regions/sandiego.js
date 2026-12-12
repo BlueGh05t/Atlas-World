@@ -25,7 +25,7 @@ export function build(b, r) {
   b.clear(cx + 1, 24, pz - 1, cx + 5, 24, pz + 1);
 
   // ---- Lifeguard towers along the beach ----
-  for (let z = 262; z <= 352; z += 30) {
+  for (let z = 280; z <= 352; z += 24) {
     const x = Math.round(coastX(z)) + 4, g = b.ground(x, z);
     for (const [dx, dz] of [[0, 0], [2, 0], [0, 2], [2, 2]]) b.fill(x + dx, g + 1, z + dz, x + dx, g + 2, z + dz, B.WHITE);
     b.fill(x, g + 3, z, x + 2, g + 3, z + 2, B.PLANKS);
@@ -164,7 +164,7 @@ export function build(b, r) {
   }
 
   // ---- Neighbourhoods: white stucco, tile roofs ----
-  for (let z = 262; z <= 368; z += 14) for (let x = 46; x <= 170; x += 13) {
+  for (let z = 276; z <= 368; z += 14) for (let x = 46; x <= 170; x += 13) {
     if (overlaps(x - 2, z - 2, x + 10, z + 10)) continue;
     const g = b.ground(x + 4, z + 4);
     if (g < 22 || g > 33) continue;

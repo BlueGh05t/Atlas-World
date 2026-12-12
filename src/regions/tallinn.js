@@ -197,7 +197,7 @@ export function build(b, r) {
   }
 
   // ---- Modern business district (south-east) ----
-  for (let z = 176; z <= 232; z += 18) for (let x = 192; x <= 236; x += 16) {
+  for (let z = 176; z <= 214; z += 18) for (let x = 192; x <= 236; x += 16) {
     const g = b.ground(x + 5, z + 5);
     if (g < 22) continue;
     b.flatten(x - 2, z - 2, x + 11, z + 11, g, B.CONCRETE, B.STONE);

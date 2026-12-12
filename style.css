@@ -43,10 +43,6 @@ kbd { background: #fff; color: var(--navy); border-radius: 6px; padding: 0 6px; 
 .bar { height: 18px; background: rgba(255,255,255,.15); border-radius: 10px; overflow: hidden; }
 .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--pink), var(--sun)); transition: width .2s; }
 .tiny { font-size: 14px; opacity: .8; }
-.travel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 12px; margin-bottom: 12px; }
-.travel button { display: grid; gap: 2px; text-align: left; padding: 14px; min-height: 84px; }
-.travel button b { font-size: 20px; }
-.travel button span { font-weight: 400; font-size: 14px; }
 
 #menuBtn { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 15; padding: 6px 14px; min-height: 36px; font-size: 14px; opacity: .85; }
 
@@ -132,12 +128,49 @@ input { -webkit-user-select: text; user-select: text; }
 .tbtn.jump { right: 30px; bottom: 110px; width: 110px; height: 110px; border-radius: 50%; font-size: 20px; }
 .tbtn.bag { right: 28px; bottom: 16px; background: #ffd447; }
 .tbtn.tmenu { left: 50%; top: 10px; transform: translateX(-50%); min-height: 44px; }
-.tbtn.travel { right: 12px; top: 64px; min-height: 44px; }
 .touchmode .cross { opacity: .35; }
 .touchmode .slot { width: clamp(46px, 7vw, 64px); }
 .touchmode .hotbar { bottom: 14px; }
-.touchmode .stats { top: 108px; }
 .touchmode .view { pointer-events: auto; touch-action: none; }
 .is-touch .kbonly { display: none !important; }
 html:not(.is-touch) .touchonly { display: none !important; }
 .devnote { flex-basis: 100%; margin: 0; }
+
+/* ---------- city label, welcome banner, minimap, world map ---------- */
+.view { --mm: clamp(120px, 14vw, 170px); }
+.split .view { --mm: clamp(96px, 11vw, 140px); }
+.city { position: absolute; left: 12px; top: 66px; display: flex; gap: 8px; align-items: center; background: rgba(20,37,74,.62); padding: 5px 12px 5px 6px; border-radius: 12px; max-width: calc(100% - var(--mm) - 40px); }
+.city img { width: 33px; height: 22px; border-radius: 4px; flex: none; }
+.city div { display: grid; line-height: 1.15; }
+.city b { font-size: 17px; white-space: nowrap; }
+.city span { font-size: 13px; font-weight: 600; color: var(--sun); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.city:not(.has-place) span { display: none; }
+.city img:not([src]) { display: none; }
+.minimap { position: absolute; right: 12px; top: 10px; width: var(--mm); height: var(--mm); border-radius: 14px; border: 3px solid rgba(255,255,255,.85); box-shadow: 0 4px 10px rgba(0,0,0,.35); image-rendering: pixelated; pointer-events: auto; cursor: pointer; background: #1d4f9a; }
+.stats { top: calc(var(--mm) + 20px); }
+.touchmode .stats { top: calc(var(--mm) + 20px); }
+.banner { position: absolute; left: 50%; top: 19%; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; background: rgba(20,37,74,.9); border: 3px solid var(--sun); padding: 10px 22px 10px 12px; border-radius: 20px; box-shadow: 0 6px 0 rgba(0,0,0,.25); opacity: 0; pointer-events: none; z-index: 4; max-width: 94%; }
+.banner img { width: clamp(54px, 6vw, 78px); aspect-ratio: 3 / 2; border-radius: 6px; flex: none; }
+.banner div { display: grid; line-height: 1.1; }
+.banner small { font-size: clamp(13px, 1.4vw, 17px); font-weight: 600; color: var(--sky); }
+.banner b { font-size: clamp(24px, 3.4vw, 42px); color: var(--sun); text-shadow: 0 3px 0 #b3612a; white-space: nowrap; }
+.banner span { font-size: clamp(13px, 1.4vw, 16px); opacity: .9; }
+.banner.on { animation: banner 4.2s ease forwards; }
+@keyframes banner { 0% { opacity: 0; transform: translate(-50%, -16px) scale(.9); } 8% { opacity: 1; transform: translate(-50%, 0) scale(1.04); } 14% { transform: translate(-50%, 0) scale(1); } 82% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -6px); } }
+.toasts { top: 38%; }
+.split .banner { top: 21%; }
+
+.mapcard { width: min(860px, 100%); padding: 14px 16px; }
+.maphead { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.maphead h2 { margin: 0; }
+#bigmapWrap { position: relative; width: min(100%, calc(100vh - 190px)); aspect-ratio: 1; margin: 0 auto; }
+#bigmap { width: 100%; height: 100%; display: block; border-radius: 14px; image-rendering: pixelated; }
+.cityBtn { position: absolute; transform: translate(-50%, -50%); display: flex; gap: 6px; align-items: center; padding: 6px 12px 6px 6px; min-height: 40px; font-size: 15px; white-space: nowrap; }
+.cityBtn:hover { transform: translate(-50%, calc(-50% - 1px)); }
+.cityBtn img { width: 30px; height: 20px; border-radius: 3px; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0 0; }
+.legend .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; }
+.legend .dot.atlas { background: #ff7fbf; } .legend .dot.daddy { background: #9fd0ff; }
+.legend .starkey { color: #ffd447; font-size: 18px; }
+.legend .ring { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 2px solid #fff; background: rgba(20,37,74,.45); }
+#travelNote { margin: 4px 0 0; }
